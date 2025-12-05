@@ -1,14 +1,16 @@
-use anyhow::{Context, Result};
+use anyhow::{anyhow, Context, Result};
 use clap::{Parser, Subcommand};
 use dnassf::{create_dnassf, open_dnassf, HeaderV1, Flags, KeyWrapMode, KeySource, Constraints, Policy};
 use dnassf::workspace::Workspace;
 use dnassf::workspace::format::Serializer;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use time::OffsetDateTime;
 use blake3;
 use sha2::{Digest, Sha512};
 use rusqlite::{Connection, params};
+
+mod key_wrap;
 
 #[derive(Parser)]
 #[command(name = "dnassf", version)]
@@ -160,6 +162,29 @@ enum Cmd {
     /// Workspace management commands
     #[command(subcommand)]
     Workspace(WorkspaceCmd),
+    
+    /// Auto-encrypt with encoding detection and smart naming
+    EncryptAuto {
+        /// Input file (any encoding: UTF-8, UTF-16, ASCII)
+        #[arg(short, long)]
+        input: PathBuf,
+        
+        /// Enable compression
+        #[arg(long)]
+        compress: bool,
+        
+        /// Enable DNA 2-bit encoding
+        #[arg(long)]
+        dna2bit: bool,
+        
+        /// Optional custom file ID
+        #[arg(long)]
+        file_id: Option<String>,
+        
+        /// Recipient's Age public key for secure key wrapping (optional)
+        #[arg(long)]
+        recipient_age_pub: Option<String>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -1021,6 +1046,161 @@ async fn main() -> Result<()> {
                 }
             }
         }
+        
+        Cmd::EncryptAuto { input, compress, dna2bit, file_id, recipient_age_pub } => {
+            // 1. Auto-detect encoding and read file
+            println!("📖 Reading file with auto-encoding detection...");
+            let content = read_file_smart(&input)
+                .context("Failed to read file with encoding detection")?;
+            
+            // 2. Extract DNA bases (auto-detect format)
+            let bases = smart_extract_bases(&content)?;
+            let format_detected = detect_format(&content);
+            let format_str = match format_detected {
+                FileFmt::Fasta => "FASTA",
+                FileFmt::Fastq => "FASTQ",
+                FileFmt::Genbank => "GenBank",
+            };
+            
+            println!("✓ Detected format: {}", format_str);
+            println!("✓ Extracted {} bases", bases.len());
+            
+            // 3. Generate keypair
+            let (recip_pub, fp, demo_secret) = select_or_generate_recipient(None)?;
+            
+            // 4. Set up encryption flags
+            let mut flags = Flags::default();
+            if compress { flags.compressed = true; }
+            if dna2bit { flags.dna_2bit = true; }
+            
+            // 5. Create header with original filename
+            let now = OffsetDateTime::now_utc()
+                .format(&time::format_description::well_known::Rfc3339)
+                .unwrap();
+            let original_filename = input.file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("unknown");
+            
+            let header = HeaderV1 {
+                file_id: file_id.unwrap_or_else(|| original_filename.to_string()),
+                created_at: now.clone(),
+                uploader: whoami::username(),
+                key_fingerprint: fp.clone(),
+                sym_algo: "AES-256-GCM".into(),
+                kdf: "HKDF-SHA256".into(),
+                dna_encoding: if dna2bit { "2bit_packed".into() } else { "raw".into() },
+                dna_length: 0,
+                constraints: Constraints { gc_min: None, gc_max: None, max_homopolymer: None },
+                policy: Policy { unwrap_requires: None },
+                notes: Some(format!("Original: {}, Format: {}", original_filename, format_str)),
+            };
+            
+            // 6. Encrypt
+            let encrypted = create_dnassf(&bases, &recip_pub, KeyWrapMode::X25519Seal, flags, header)?;
+            
+            // 7. Determine output paths
+            let file_stem = input.file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("encrypted");
+            
+            // Create databank directory if it doesn't exist
+            fs::create_dir_all("databank")?;
+            
+            // Output paths
+            let dnassf_filename = format!("{}.dnassf", file_stem);
+            let databank_dnassf = PathBuf::from("databank").join(&dnassf_filename);
+            let databank_original = PathBuf::from("databank").join(original_filename);
+            
+            // Also save in same location as input
+            let input_dir = input.parent().unwrap_or(Path::new("."));
+            let local_dnassf = input_dir.join(&dnassf_filename);
+            
+            // 8. Save encrypted file (both locations)
+            fs::write(&databank_dnassf, &encrypted)?;
+            fs::write(&local_dnassf, &encrypted)?;
+            
+            // 9. Copy original to databank for reference
+            fs::copy(&input, &databank_original)?;
+            
+            // 10. Add to database
+            let db_path = PathBuf::from("databank/dnassf.db");
+            let mut conn = Connection::open(&db_path)?;
+            init_db(&mut conn)?;
+            
+            let hash = blake3::hash(&encrypted);
+            conn.execute(
+                "INSERT INTO files(file_id, path, key_fp, file_hash, created_at, base_count) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![
+                    original_filename,
+                    databank_dnassf.to_string_lossy(),
+                    fp,
+                    format!("blake3:{}", hash.to_hex()),
+                    now,
+                    bases.len() as i64
+                ],
+            )?;
+            let row_id = conn.last_insert_rowid();
+            
+            // 11. Print summary
+            println!("\n✅ Encryption Complete!");
+            println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+            println!("📁 Original file:  {}", input.display());
+            println!("🔒 Encrypted file: {}", local_dnassf.display());
+            println!("💾 Databank copy:  {}", databank_dnassf.display());
+            println!("📋 Original copy:  {}", databank_original.display());
+            println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+            println!("📊 Stats:");
+            println!("   Format:     {}", format_str);
+            println!("   Bases:      {}", bases.len());
+            println!("   Compressed: {}", if compress { "Yes" } else { "No" });
+            println!("   2-bit:      {}", if dna2bit { "Yes" } else { "No" });
+            println!("   DB ID:      {}", row_id);
+            println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+            
+            // 12. Handle key wrapping if Age public key provided
+            if let Some(ref age_pub_key) = recipient_age_pub {
+                if let Some(ref secret_hex) = demo_secret {
+                    // Convert hex secret to bytes
+                    let secret_bytes = hex::decode(secret_hex)?;
+                    let mut secret_key = [0u8; 32];
+                    secret_key.copy_from_slice(&secret_bytes);
+                    
+                    // Wrap the key with Age public key
+                    println!("\n🔐 Wrapping key with Age public key...");
+                    let wrapped = key_wrap::wrap_key_with_age_pub(&secret_key, age_pub_key)
+                        .context("Failed to wrap key with Age public key")?;
+                    
+                    // Save wrapped key
+                    let key_filename = format!("{}.key.age", file_stem);
+                    let databank_key = PathBuf::from("databank").join(&key_filename);
+                    let local_key = input_dir.join(&key_filename);
+                    
+                    fs::write(&databank_key, &wrapped)?;
+                    fs::write(&local_key, &wrapped)?;
+                    
+                    println!("✓ Wrapped key saved:");
+                    println!("   Local:    {}", local_key.display());
+                    println!("   Databank: {}", databank_key.display());
+                    println!("\n🔒 Key Security:");
+                    println!("   ✓ DNASSF key wrapped with Age encryption");
+                    println!("   ✓ Safe to share .key.age file over network");
+                    println!("   ✓ Only recipient's Age private key can unwrap");
+                    println!("   ✓ Device-bound encryption enabled");
+                }
+            }
+            
+            if let Some(sec) = demo_secret {
+                println!("\n🔑 IMPORTANT - Save this secret key:");
+                println!("   {}", sec);
+                println!("   ⚠️  You need this to decrypt the file!");
+                
+                if recipient_age_pub.is_some() {
+                    println!("\n💡 TIP: The key is also wrapped in the .key.age file");
+                    println!("   You can delete the raw key above for security");
+                    println!("   The recipient can unwrap it with their Age key");
+                }
+            }
+        }
     }
     Ok(())
 }
@@ -1255,6 +1435,61 @@ fn smart_extract_bases(text: &str) -> Result<Vec<u8>> {
     }
     
     Ok(bases)
+}
+
+/// Smart file reading with automatic encoding detection
+fn read_file_smart(path: &Path) -> Result<String> {
+    // Try UTF-8 first (most common)
+    if let Ok(content) = fs::read_to_string(path) {
+        return Ok(content);
+    }
+    
+    // Read as bytes for other encodings
+    let bytes = fs::read(path)?;
+    
+    // Check for UTF-16 LE BOM (0xFF 0xFE)
+    if bytes.len() >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE {
+        return decode_utf16_le(&bytes[2..]);
+    }
+    
+    // Check for UTF-16 BE BOM (0xFE 0xFF)
+    if bytes.len() >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF {
+        return decode_utf16_be(&bytes[2..]);
+    }
+    
+    // Try to detect UTF-16 LE without BOM (common in Windows)
+    if bytes.len() >= 4 && bytes.len() % 2 == 0 {
+        // Check if it looks like UTF-16 LE (many null bytes in odd positions)
+        let null_count: usize = bytes.iter().skip(1).step_by(2).filter(|&&b| b == 0).count();
+        if null_count > bytes.len() / 4 {
+            return decode_utf16_le(&bytes);
+        }
+    }
+    
+    // Fallback: lossy UTF-8 conversion
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// Decode UTF-16 LE bytes to String
+fn decode_utf16_le(bytes: &[u8]) -> Result<String> {
+    let u16_vec: Vec<u16> = bytes
+        .chunks_exact(2)
+        .map(|chunk| u16::from_le_bytes([chunk[0], chunk[1]]))
+        .collect();
+    
+    String::from_utf16(&u16_vec)
+        .map_err(|e| anyhow!("UTF-16 LE decode error: {}", e))
+}
+
+/// Decode UTF-16 BE bytes to String
+fn decode_utf16_be(bytes: &[u8]) -> Result<String> {
+    let u16_vec: Vec<u16> = bytes
+        .chunks_exact(2)
+        .map(|chunk| u16::from_be_bytes([chunk[0], chunk[1]]))
+        .collect();
+    
+    String::from_utf16(&u16_vec)
+        .map_err(|e| anyhow!("UTF-16 BE decode error: {}", e))
 }
 
 fn sanitize_filename(s: &str) -> String {

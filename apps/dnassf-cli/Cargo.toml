@@ -28,4 +28,7 @@ tokio-rustls = { workspace = true }
 rustls = { workspace = true }
 rustls-pemfile = { workspace = true }
 
+# Phase 2: Secure key wrapping
+age = { workspace = true }
+ssh-key = { workspace = true }
 

@@ -1,0 +1,44 @@
+# Rust build artifacts
+/target
+**/target/
+Cargo.lock
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Debug and profiling
+*.pdb
+*.profraw
+*.profdata
+
+# OS-specific
+Thumbs.db
+desktop.ini
+
+# Temporary files
+*.tmp
+*.temp
+*.log
+
+# Backup files
+*.bak
+*.orig
+
+# Test coverage
+*.gcda
+*.gcno
+*.gcov
+tarpaulin-report.html
+cobertura.xml
+
+# Documentation build
+/target/doc/
+
+# Environment files
+.env
+.env.local

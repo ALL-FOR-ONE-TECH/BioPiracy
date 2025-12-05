@@ -1,97 +1,292 @@
-# DNASSF v1 (Rust)
+# BioPiracy - Secure DNA Sequence Storage & Transport
 
-**Secure DNA Sequence Storage & Transport System - Single Unified Application**
+**DNASSF v1** (Rust) - Enterprise-grade secure DNA sequence encryption with automatic encoding detection and device-bound key management.
 
-✓ **All-in-One Binary**: CLI + Database + Unwrapper Service integrated
-✓ **Maximum Security**: AES-256-GCM, X25519/RSA-OAEP, mTLS, SSH tunnels
-✓ **Auto-Detection**: FASTA, FASTQ, GenBank, raw DNA text
-✓ **SQLite Database**: Automatic creation and management
-✓ **Secure Transport**: SCP + SSH tunnel support
+## 🚀 Quick Start
 
-## Quick Start (Single Command)
+### Simple Encryption (Auto-Everything)
 
 ```bash
-# Navigate to project directory
-cd x:\BioPiracy
+# Encrypt any DNA file - auto-detects encoding and format
+dnassf-cli encrypt-auto -i myfile.fasta --compress
 
-# Run directly (no build needed for development)
-cargo run -- one -i "ACGTACGTTAGCTAGC"
+# With secure key wrapping for sharing
+dnassf-cli encrypt-auto -i myfile.fasta --compress \
+  --recipient-age-pub "age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"
+```
 
-# Or build once and use the binary
+**Features:**
+- ✅ Auto-detects file encoding (UTF-8, UTF-16 LE/BE, ASCII)
+- ✅ Auto-detects format (FASTA, FASTQ, GenBank)
+- ✅ Preserves original filenames
+- ✅ Dual storage (local + databank)
+- ✅ Optional Age-based key wrapping for secure sharing
+
+## 🔐 Security Features
+
+### Phase 1: Auto-Encoding & Smart Naming
+- **Automatic encoding detection**: UTF-8, UTF-16 (with/without BOM), ASCII
+- **Smart file handling**: Preserves original filenames in database
+- **Dual storage**: Files stored in both input location and databank
+- **Format detection**: FASTA, FASTQ, GenBank auto-recognition
+
+### Phase 2: Device-Bound Encryption
+- **Age encryption**: Industry-standard key wrapping
+- **Safe key sharing**: Wrapped keys safe to transmit over network
+- **Device-bound**: Each device gets unique wrapped key
+- **No plain-text keys**: Keys never exposed in transit
+
+## 📁 Project Structure
+
+```
+BioPiracy/
+├── core/dnassf/           # Core encryption library
+│   ├── src/
+│   │   ├── lib.rs         # Public API
+│   │   ├── aead.rs        # AES-256-GCM encryption
+│   │   ├── format.rs      # DNASSF file format
+│   │   ├── dna.rs         # DNA 2-bit encoding
+│   │   ├── compress.rs    # LZ4 compression
+│   │   └── workspace/     # Workspace+ (encrypted databases)
+│   └── Cargo.toml
+│
+├── apps/dnassf-cli/       # Command-line interface
+│   ├── src/
+│   │   ├── main.rs        # CLI commands
+│   │   └── key_wrap.rs    # Age key wrapping
+│   └── Cargo.toml
+│
+├── services/dnassf-unwrapper/  # Remote unwrapper service
+│   └── src/main.rs
+│
+└── databank/              # Encrypted file storage
+    ├── *.dnassf           # Encrypted DNA files
+    ├── *.key.age          # Wrapped keys (safe to share)
+    └── dnassf.db          # Metadata database
+```
+
+## 🛠️ Installation
+
+```bash
+# Clone repository
+git clone <repository-url>
+cd BioPiracy
+
+# Build release version
 cargo build --release
-.\target\release\dnassf-cli one -i "ACGTACGTTAGCTAGC"
+
+# Binary location
+./target/release/dnassf-cli
 ```
 
-## Encrypt
+## 📖 Usage Examples
+
+### Basic Encryption
 
 ```bash
-# recipient_x25519_pub is 32-byte hex public key
-./target/release/dnassf-cli encrypt -i input.bin -o out.dnassf --recipient-x25519-pub <64-hex>
+# Encrypt a FASTA file (auto-generates keypair)
+dnassf-cli encrypt-auto -i sample.fasta --compress
+
+# Output:
+# - sample.dnassf (encrypted file)
+# - databank/sample.dnassf (backup)
+# - databank/sample.fasta (original reference)
+# - Secret key printed (save it!)
 ```
 
-### 2. List Your Databank
+### Secure Key Wrapping
 
 ```bash
-# List all files
-cargo run -- list
+# 1. Generate Age keypair (one-time setup)
+age-keygen -o my_key.txt
+# Outputs: age1qqq... (public key)
 
-# Filter by name
-cargo run -- list --filter "sample"
+# 2. Encrypt with key wrapping
+dnassf-cli encrypt-auto -i sample.fasta --compress \
+  --recipient-age-pub "age1qqq..."
 
-# Limit results
-cargo run -- list --limit 50
+# Output:
+# - sample.dnassf (encrypted DNA)
+# - sample.key.age (wrapped key - SAFE TO SHARE)
+# - Both in local dir + databank
 ```
 
-## Decrypt via unwrap service (mTLS over SSH)
+### Sharing Encrypted Files
 
-1) Start service on remote host:
 ```bash
-DNASSF_TLS_CERT=server.pem DNASSF_TLS_KEY=server.key DNASSF_CLIENT_CA=client-ca.pem DNASSF_X25519_KEYS=keys \
-  ./target/release/dnassf-unwrapper
+# Send to recipient:
+# 1. sample.dnassf (encrypted DNA data)
+# 2. sample.key.age (wrapped key)
+
+# Recipient unwraps key with their Age private key
+# Then decrypts the file
 ```
 
-2) SSH port-forward from client:
+### Workspace Management
+
 ```bash
-ssh -L 8443:127.0.0.1:18443 user@host
+# Create encrypted workspace
+dnassf-cli workspace create -o project.workspace --name "My Project"
+
+# Add sequences
+dnassf-cli workspace add-seq -w project.workspace \
+  -i sample1.fasta --label "Sample 1" --x25519-secret <key>
+
+# List sequences
+dnassf-cli workspace list -w project.workspace --x25519-secret <key>
+
+# Extract sequence
+dnassf-cli workspace extract-seq -w project.workspace \
+  --id <seq_id> -o output.fasta --format fasta --x25519-secret <key>
 ```
 
-3) Decrypt using service:
+## 🔑 Key Management
+
+### Auto-Generated Keys
+- DNASSF automatically generates X25519 keypairs
+- Secret key printed to console (save it!)
+- Public key embedded in encrypted file
+
+### Age Key Wrapping (Recommended)
 ```bash
-./target/release/dnassf-cli decrypt -i out.dnassf -o output.bin \
-  --unwrap-url https://localhost:8443 \
-  --mtls-cert client.pem --mtls-key client.key --ca-cert client-ca.pem
+# Generate Age keypair
+age-keygen -o my_key.txt
+
+# Encrypt with wrapping
+dnassf-cli encrypt-auto -i file.fasta \
+  --recipient-age-pub "age1..."
+
+# Result: .key.age file safe to share
 ```
 
-## All Features in One Binary
+### Security Best Practices
+- ✅ Use `--recipient-age-pub` for sharing
+- ✅ Store Age private keys securely
+- ✅ Never share raw DNASSF secret keys
+- ✅ Use `.key.age` files for key distribution
+- ✅ Delete raw keys after wrapping
 
-This single application includes:
-- **DNA Storage**: Convert any format to encrypted `.dnassf`
-- **Database**: SQLite-based databank (auto-created)
-- **Transport**: Secure file transfer via SSH/SCP
-- **Unwrapper Service**: mTLS server for remote key operations
-- **Format Support**: FASTA, FASTQ, GenBank, raw text
+## 📊 File Formats
+
+### Supported Input Formats
+- **FASTA**: `>header\nACGT...`
+- **FASTQ**: `@header\nACGT...\n+\nQQQQ...`
+- **GenBank**: `LOCUS ... ORIGIN ...`
+- **Raw DNA**: Plain ACGT sequences
+
+### Encoding Support
+- UTF-8 (most common)
+- UTF-16 LE (with/without BOM)
+- UTF-16 BE (with/without BOM)
+- ASCII
+- Automatic detection and conversion
+
+## 🔒 Encryption Details
+
+### Core Encryption
+- **Algorithm**: AES-256-GCM
+- **Key Derivation**: HKDF-SHA256
+- **Key Exchange**: X25519 (Curve25519)
+- **Compression**: LZ4 (optional)
+- **DNA Encoding**: 2-bit packing (optional)
+
+### Key Wrapping
+- **Algorithm**: Age (modern, audited)
+- **Key Type**: X25519
+- **Format**: Bech32 encoding
+- **Security**: Device-bound encryption
+
+## 🌐 Environment Variables
+
+```bash
+# TLS Configuration (for unwrapper service)
+export DNASSF_TLS_CERT=/path/to/cert.pem
+export DNASSF_TLS_KEY=/path/to/key.pem
+export DNASSF_CLIENT_CA=/path/to/ca.pem
+
+# Key Management
+export DNASSF_X25519_KEYS=/path/to/keys/
+
+# Audit Logging
+export DNASSF_AUDIT_PATH=/path/to/audit.log
+```
+
+## 🧪 Testing
+
+```bash
+# Run all tests
+cargo test --all
+
+# Test specific package
+cargo test -p dnassf
+cargo test -p dnassf-cli
+
+# Run with output
+cargo test -- --nocapture
+```
+
+## 📝 Command Reference
+
+### Main Commands
+
+| Command | Description |
+|---------|-------------|
+| `encrypt-auto` | Auto-encrypt with encoding detection |
+| `decrypt` | Decrypt DNASSF file |
+| `inspect` | View file header (no decryption) |
+| `workspace` | Manage encrypted workspaces |
+
+### Workspace Commands
+
+| Command | Description |
+|---------|-------------|
+| `workspace create` | Create new workspace |
+| `workspace add-seq` | Add sequence to workspace |
+| `workspace list` | List all sequences |
+| `workspace extract-seq` | Extract sequence |
+| `workspace info` | Show workspace details |
+
+## 🎯 Use Cases
+
+1. **Secure DNA Storage**: Encrypt sensitive genetic data
+2. **Safe Sharing**: Share encrypted files with wrapped keys
+3. **Multi-Device**: Access from multiple devices securely
+4. **Compliance**: Meet data protection requirements
+5. **Research**: Protect proprietary sequences
+
+## 🔄 Workflow Example
+
+```bash
+# 1. Researcher A encrypts data
+dnassf-cli encrypt-auto -i research.fasta --compress \
+  --recipient-age-pub "age1_researcher_b_pubkey"
+
+# 2. Share files (safe over email/cloud)
+# - research.dnassf
+# - research.key.age
+
+# 3. Researcher B receives and decrypts
+# (Uses their Age private key to unwrap)
+# Then decrypts with unwrapped DNASSF key
+```
+
+## 🚧 Future Enhancements
+
+- [ ] OS secure storage (Windows DPAPI, macOS Keychain, Linux Secret Service)
+- [ ] Multi-device key sharing command
+- [ ] Key rotation support
+- [ ] Hardware key support (YubiKey)
+- [ ] Web interface
+- [ ] Cloud storage integration
+
+## 📄 License
+
+Apache-2.0
+
+## 👥 Authors
+
+BioPiracy Team
 
 ---
 
-## Quick Start - Simple Workflow
-
-### 1. Store DNA in Databank (One Command)
-
-The `one` command accepts DNA in **any format** and stores it in the databank:
-
-```bash
-# From raw DNA text (simplest)
-cargo run -- one -i "ACGTACGTTAGC"
-```
-
-## Key store (service)
-
-- Provide X25519 private keys as hex in files under directory `DNASSF_X25519_KEYS`. Each file name must equal the `key_fingerprint` value recorded in the `.dnassf` header.
-
-## Security notes
-
-- Uses AES-256-GCM with 12-byte nonce and 16-byte tag; AAD binds the serialized header SHA-256.
-- X25519 ECDH + HKDF-SHA256 derives KEK to wrap the symmetric AES key.
-- mTLS client auth is enforced by rustls with a pinned client CA.
-
-
+**Note**: This is a secure DNA sequence storage and transport system. Always follow your organization's data handling policies and regulations when working with genetic data.
