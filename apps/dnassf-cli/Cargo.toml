@@ -32,3 +32,8 @@ rustls-pemfile = { workspace = true }
 age = { workspace = true }
 ssh-key = { workspace = true }
 
+# Phase 3: SSH-based file sharing
+ssh2 = { workspace = true }
+notify = { workspace = true }
+dirs = "5.0"
+

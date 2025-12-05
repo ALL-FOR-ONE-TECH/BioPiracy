@@ -18,6 +18,7 @@ dnassf-cli encrypt-auto -i myfile.fasta --compress \
 **Features:**
 - ✅ Auto-detects file encoding (UTF-8, UTF-16 LE/BE, ASCII)
 - ✅ Auto-detects format (FASTA, FASTQ, GenBank)
+- ✅ **RNA Support**: Automatic U→T conversion for storage
 - ✅ Preserves original filenames
 - ✅ Dual storage (local + databank)
 - ✅ Optional Age-based key wrapping for secure sharing
@@ -169,10 +170,26 @@ dnassf-cli encrypt-auto -i file.fasta \
 ## 📊 File Formats
 
 ### Supported Input Formats
-- **FASTA**: `>header\nACGT...`
+- **FASTA**: `>header\nACGT...` (DNA) or `>header\nAUGC...` (RNA)
 - **FASTQ**: `@header\nACGT...\n+\nQQQQ...`
 - **GenBank**: `LOCUS ... ORIGIN ...`
-- **Raw DNA**: Plain ACGT sequences
+- **Raw DNA/RNA**: Plain ACGT or AUGC sequences
+
+### RNA Support
+- ✅ **Automatic Detection**: Detects U bases in sequences
+- ✅ **U→T Conversion**: RNA sequences converted to DNA for storage
+- ✅ **Notification**: Alerts when RNA is detected
+- ✅ **Reversible**: Can be converted back to RNA if needed
+
+**Example:**
+```bash
+# RNA sequence with U bases
+dnassf-cli encrypt-auto -i rna_sequence.fasta --compress
+
+# Output:
+# ℹ️  Detected RNA sequence (U→T conversion for storage)
+# ✓ Encrypted successfully
+```
 
 ### Encoding Support
 - UTF-8 (most common)

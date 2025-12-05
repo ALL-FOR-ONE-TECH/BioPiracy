@@ -59,6 +59,10 @@ lz4 = "1"
 age = "0.10"
 ssh-key = { version = "0.6", features = ["std", "encryption"] }
 
+# Phase 3: SSH-based file sharing
+ssh2 = "0.9"
+notify = "6.1"
+
 [workspace.dependencies.rsa]
 version = "0.9"
 default-features = false

@@ -11,6 +11,11 @@ use sha2::{Digest, Sha512};
 use rusqlite::{Connection, params};
 
 mod key_wrap;
+mod ssh_transfer;
+mod manifest;
+mod share_helpers;
+
+use share_helpers::{find_file_in_databank, parse_ssh_recipient, expand_tilde};
 
 #[derive(Parser)]
 #[command(name = "dnassf", version)]
@@ -184,6 +189,40 @@ enum Cmd {
         /// Recipient's Age public key for secure key wrapping (optional)
         #[arg(long)]
         recipient_age_pub: Option<String>,
+    },
+    
+    /// Share encrypted file via SSH/SCP
+    Share {
+        /// File to share (path or name from databank)
+        #[arg(short, long)]
+        file: String,
+        
+        /// Recipient SSH host (user@host)
+        #[arg(long)]
+        recipient: String,
+        
+        /// Recipient's Age public key for key wrapping
+        #[arg(long)]
+        recipient_age_pub: String,
+        
+        /// SSH private key path
+        #[arg(long, default_value = "~/.ssh/id_ed25519")]
+        ssh_key: PathBuf,
+        
+        /// SSH port
+        #[arg(long, default_value = "22")]
+        ssh_port: u16,
+    },
+    
+    /// List files in databank
+    ListDatabank {
+        /// Filter by filename
+        #[arg(long)]
+        filter: Option<String>,
+        
+        /// Show detailed information
+        #[arg(long)]
+        detailed: bool,
     },
 }
 
@@ -1092,7 +1131,7 @@ async fn main() -> Result<()> {
                 dna_length: 0,
                 constraints: Constraints { gc_min: None, gc_max: None, max_homopolymer: None },
                 policy: Policy { unwrap_requires: None },
-                notes: Some(format!("Original: {}, Format: {}", original_filename, format_str)),
+                notes: Some(format!("Original: {}, Format: {}, RNA: U→T conversion", original_filename, format_str)),
             };
             
             // 6. Encrypt
@@ -1199,6 +1238,156 @@ async fn main() -> Result<()> {
                     println!("   You can delete the raw key above for security");
                     println!("   The recipient can unwrap it with their Age key");
                 }
+            }
+        }
+        
+        Cmd::Share { file, recipient, recipient_age_pub, ssh_key, ssh_port } => {
+            println!("📤 Preparing to share file via SSH...");
+            
+            // 1. Find file in databank or filesystem
+            let db_path = PathBuf::from("databank/dnassf.db");
+            let mut conn = Connection::open(&db_path)
+                .context("Failed to open databank")?;
+            
+            let file_path = find_file_in_databank(&conn, &file)?;
+            println!("✓ Found file: {}", file_path.display());
+            
+            // 2. Check if wrapped key exists, create if needed
+            let key_path = file_path.with_extension("dnassf.key.age");
+            if !key_path.exists() {
+                println!("🔑 Creating wrapped key...");
+                println!("⚠️  Enter the DNASSF secret key for this file:");
+                
+                use std::io::{self, BufRead};
+                let stdin = io::stdin();
+                let mut secret_hex = String::new();
+                stdin.lock().read_line(&mut secret_hex)?;
+                let secret_hex = secret_hex.trim();
+                
+                let secret_bytes = hex::decode(secret_hex).context("Invalid hex secret")?;
+                if secret_bytes.len() != 32 {
+                    return Err(anyhow!("Secret must be 32 bytes (64 hex chars)"));
+                }
+                let mut secret_key = [0u8; 32];
+                secret_key.copy_from_slice(&secret_bytes);
+                
+                let wrapped = key_wrap::wrap_key_with_age_pub(&secret_key, &recipient_age_pub)?;
+                fs::write(&key_path, wrapped)?;
+                println!("✓ Key wrapped and saved");
+            } else {
+                println!("✓ Using existing wrapped key");
+            }
+            
+            // 3. Create manifest
+            println!("📋 Creating manifest...");
+            let manifest = manifest::Manifest::create(&file_path, &recipient_age_pub)?;
+            let manifest_path = file_path.with_extension("dnassf.manifest.json");
+            manifest.save(&manifest_path)?;
+            println!("✓ Manifest created (SHA256: {}...)", &manifest.sha256[..16]);
+            
+            // 4. Parse recipient
+            let (user, host) = parse_ssh_recipient(&recipient)?;
+            
+            // 5. Expand SSH key path
+            let ssh_key_expanded = expand_tilde(&ssh_key);
+            if !ssh_key_expanded.exists() {
+                return Err(anyhow!("SSH key not found: {}", ssh_key_expanded.display()));
+            }
+            
+            // 6. Generate transfer ID
+            let transfer_id = uuid::Uuid::new_v4();
+            let remote_base = format!("/home/{}/dnassf_received/incoming/.part/{}", user, transfer_id);
+            
+            println!("\n📡 Connecting to {}@{}:{}...", user, host, ssh_port);
+            
+            // 7. Connect and upload
+            let mut ssh = ssh_transfer::SshTransfer::connect(&host, ssh_port, &user, &ssh_key_expanded)?;
+            println!("✓ Connected");
+            
+            ssh.exec(&format!("mkdir -p {}", remote_base))?;
+            
+            println!("\n📤 Uploading files...");
+            let file_name = file_path.file_name().unwrap().to_string_lossy();
+            ssh.upload_file(&file_path, &format!("{}/{}", remote_base, file_name))?;
+            println!("  ✓ {}", file_name);
+            
+            let key_name = key_path.file_name().unwrap().to_string_lossy();
+            ssh.upload_file(&key_path, &format!("{}/{}", remote_base, key_name))?;
+            println!("  ✓ {}", key_name);
+            
+            let manifest_name = manifest_path.file_name().unwrap().to_string_lossy();
+            ssh.upload_file(&manifest_path, &format!("{}/{}", remote_base, manifest_name))?;
+            println!("  ✓ {}", manifest_name);
+            
+            // 8. Atomic move to ready
+            let ready_dir = format!("/home/{}/dnassf_received/incoming/ready/{}", user, transfer_id);
+            ssh.exec(&format!("mkdir -p /home/{}/dnassf_received/incoming/ready && mv {} {}", 
+                user, remote_base, ready_dir))?;
+            
+            println!("\n✅ Transfer complete!");
+            println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+            println!("📊 Transfer Details:");
+            println!("   Transfer ID: {}", transfer_id);
+            println!("   Recipient:   {}@{}", user, host);
+            println!("   Remote Path: {}", ready_dir);
+            println!("   SHA256:      {}...", &manifest.sha256[..16]);
+            println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+            
+            fs::remove_file(manifest_path).ok();
+        }
+        
+        Cmd::ListDatabank { filter, detailed } => {
+            println!("📚 Databank Files\n");
+            
+            let db_path = PathBuf::from("databank/dnassf.db");
+            if !db_path.exists() {
+                println!("⚠️  Databank is empty");
+                return Ok(());
+            }
+            
+            let conn = Connection::open(&db_path)?;
+            
+            let query = if let Some(ref f) = filter {
+                format!("SELECT id, file_id, path, created_at, base_count FROM files 
+                        WHERE file_id LIKE '%{}%' OR path LIKE '%{}%' 
+                        ORDER BY created_at DESC", f, f)
+            } else {
+                "SELECT id, file_id, path, created_at, base_count FROM files 
+                 ORDER BY created_at DESC".to_string()
+            };
+            
+            let mut stmt = conn.prepare(&query)?;
+            let rows = stmt.query_map([], |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, i64>(4)?,
+                ))
+            })?;
+            
+            let mut count = 0;
+            for row in rows {
+                let (id, file_id, path, created_at, base_count) = row?;
+                count += 1;
+                
+                if detailed {
+                    println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+                    println!("ID:       {}", id);
+                    println!("File ID:  {}", file_id);
+                    println!("Path:     {}", path);
+                    println!("Created:  {}", created_at);
+                    println!("Bases:    {}", base_count);
+                } else {
+                    println!("{:4} | {} | {}", id, file_id, path);
+                }
+            }
+            
+            if count == 0 {
+                println!("⚠️  No files found");
+            } else {
+                println!("\n📊 Total: {} file(s)", count);
             }
         }
     }
@@ -1421,17 +1610,26 @@ fn smart_extract_bases(text: &str) -> Result<Vec<u8>> {
         return Ok(genbank_extract_bases(text));
     }
     
-    // Otherwise treat as raw DNA bases (filter out non-ACGT)
+    // Otherwise treat as raw sequence (filter out non-ACGTU)
     let mut bases = Vec::new();
+    let mut has_u = false;
+    
     for b in text.bytes() {
         match b {
             b'A'|b'a' => bases.push(b'A'),
             b'C'|b'c' => bases.push(b'C'),
             b'G'|b'g' => bases.push(b'G'),
             b'T'|b't' => bases.push(b'T'),
-            b'U'|b'u' => bases.push(b'T'), // RNA -> DNA
+            b'U'|b'u' => {
+                has_u = true;
+                bases.push(b'T'); // Convert U to T for storage
+            }
             _ => {} // Skip whitespace, numbers, etc.
         }
+    }
+    
+    if has_u {
+        println!("ℹ️  Detected RNA sequence (U→T conversion for storage)");
     }
     
     Ok(bases)
