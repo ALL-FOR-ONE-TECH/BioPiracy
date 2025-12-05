@@ -1,0 +1,63 @@
+[workspace]
+members = [
+    "core/dnassf",
+    "apps/dnassf-cli",
+    "services/dnassf-unwrapper",
+]
+resolver = "2"
+default-members = ["apps/dnassf-cli"]
+
+[workspace.package]
+edition = "2021"
+license = "Apache-2.0"
+authors = ["BioPiracy Team"]
+rust-version = "1.75"
+
+[workspace.dependencies]
+aead = "0.5"
+aes-gcm = { version = "0.10", features = ["aes"] }
+hkdf = "0.12"
+sha2 = "0.10"
+blake3 = "1"
+rand_core = "0.6"
+getrandom = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+flate2 = { version = "1", default-features = false, features = ["zlib"] }
+thiserror = "1"
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs"] }
+bytes = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter", "json"] }
+zeroize = { version = "1", features = ["zeroize_derive"] }
+x25519-dalek = { version = "2", features = ["static_secrets"] }
+rand = "0.8"
+base64 = "0.22"
+time = { version = "0.3", features = ["formatting", "macros", "serde"] }
+uuid = { version = "1", features = ["v4", "fast-rng", "serde"] }
+rustls = "0.21"
+tokio-rustls = "0.24"
+axum = "0.7"
+http = "1"
+serde_bytes = "0.11"
+whoami = "1"
+hex = "0.4"
+rustls-pemfile = "2"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+rusqlite = { version = "0.31", features = ["bundled"] }
+
+# Workspace+ serialization
+bincode = "1"
+rmp-serde = "1"
+
+# Workspace+ compression
+lz4 = "1"
+
+[workspace.dependencies.rsa]
+version = "0.9"
+default-features = false
+features = ["sha2"]
+
+
