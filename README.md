@@ -165,6 +165,7 @@ dnassf-cli encrypt-auto -i file.fasta \
 - ✅ Store Age private keys securely
 - ✅ Never share raw DNASSF secret keys
 - ✅ Use `.key.age` files for key distribution
+  
 - ✅ Delete raw keys after wrapping
 
 ## 📊 File Formats
@@ -230,6 +231,20 @@ export DNASSF_AUDIT_PATH=/path/to/audit.log
 
 ## 🧪 Testing
 
+### Comprehensive Test Report
+
+📋 **[View Full Test Report](TEST_REPORT.md)** - Detailed testing results, security audit, and bug reports.
+
+**Quick Summary**:
+- ✅ **Build Status**: All components compile successfully
+- ✅ **Test Suite**: 11/11 tests passing
+- ✅ **Core Functionality**: Encryption/decryption working perfectly
+- ⚠️ **Known Issues**: Workspace `add-seq` command needs fix (see report)
+- ⭐ **Security Rating**: Strong (AES-256-GCM, X25519, HKDF-SHA256)
+- 📊 **Overall Grade**: 4/5 stars - Production-ready for basic workflows
+
+### Running Tests
+
 ```bash
 # Run all tests
 cargo test --all
@@ -241,6 +256,23 @@ cargo test -p dnassf-cli
 # Run with output
 cargo test -- --nocapture
 ```
+
+### Test Coverage
+
+| Component | Tests | Status |
+|-----------|-------|--------|
+| Core encryption | 2 | ✅ Passing |
+| Workspace operations | 6 | ✅ Passing |
+| CLI functionality | 3 | ✅ Passing |
+| SSH transfer | 1 | 🔶 Ignored (requires SSH server) |
+
+**Tested Features**:
+- ✅ FASTA, FASTQ, GenBank encryption
+- ✅ Compression and 2-bit encoding
+- ✅ Databank management
+- ✅ Error handling and integrity checks
+- 🔶 Age key wrapping (not tested - Age not installed)
+- 🔶 SSH sharing (not tested - requires infrastructure)
 
 ## 📝 Command Reference
 

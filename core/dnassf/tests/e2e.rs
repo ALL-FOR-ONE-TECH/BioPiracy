@@ -1,4 +1,4 @@
-use dnassf::{create_dnassf, open_dnassf, format::{HeaderV1, Constraints, Policy, KeyWrapMode}, format::Flags, KeySource};
+use dnassf::{create_dnassf, open_dnassf, HeaderV1, Constraints, Policy, KeyWrapMode, Flags, KeySource};
 use time::OffsetDateTime;
 
 #[test]

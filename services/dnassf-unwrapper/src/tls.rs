@@ -2,6 +2,7 @@ use anyhow::{anyhow, Result};
 use tokio_rustls::rustls::{self, Certificate, PrivateKey};
 use std::fs;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 pub fn load_server_config() -> Result<rustls::ServerConfig> {
     // Environment variables for paths
@@ -25,7 +26,7 @@ pub fn load_server_config() -> Result<rustls::ServerConfig> {
     // Build server config with mTLS
     let cfg = rustls::ServerConfig::builder()
         .with_safe_defaults()
-        .with_client_cert_verifier(client_verifier)
+        .with_client_cert_verifier(Arc::new(client_verifier))
         .with_single_cert(certs, key)
         .map_err(|e| anyhow!("Failed to build server config: {:?}", e))?;
     
@@ -34,10 +35,12 @@ pub fn load_server_config() -> Result<rustls::ServerConfig> {
 
 fn load_certs(path: &str) -> Result<Vec<Certificate>> {
     let pem = fs::read(path)?;
-    let certs = rustls_pemfile::certs(&mut pem.as_slice())
+    let mut cursor = std::io::Cursor::new(&pem);
+    let certs: Vec<Certificate> = rustls_pemfile::certs(&mut cursor)
+        .collect::<Result<Vec<_>, _>>()
         .map_err(|_| anyhow!("bad certs"))?
         .into_iter()
-        .map(|c| Certificate(c))
+        .map(|c| Certificate(c.to_vec()))
         .collect();
     Ok(certs)
 }
@@ -47,18 +50,20 @@ fn load_key(path: &str) -> Result<PrivateKey> {
     
     // Try PKCS8 first
     let mut cursor = std::io::Cursor::new(&pem);
-    if let Ok(mut keys) = rustls_pemfile::pkcs8_private_keys(&mut cursor) {
-        if let Some(key) = keys.drain(..).next() {
-            return Ok(PrivateKey(key));
-        }
+    let keys: Vec<_> = rustls_pemfile::pkcs8_private_keys(&mut cursor)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| anyhow!("bad pkcs8 key"))?;
+    if let Some(key) = keys.into_iter().next() {
+        return Ok(PrivateKey(key.secret_pkcs8_der().to_vec()));
     }
     
     // Try RSA
     let mut cursor = std::io::Cursor::new(&pem);
-    if let Ok(mut keys) = rustls_pemfile::rsa_private_keys(&mut cursor) {
-        if let Some(key) = keys.drain(..).next() {
-            return Ok(PrivateKey(key));
-        }
+    let keys: Vec<_> = rustls_pemfile::rsa_private_keys(&mut cursor)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| anyhow!("bad rsa key"))?;
+    if let Some(key) = keys.into_iter().next() {
+        return Ok(PrivateKey(key.secret_pkcs1_der().to_vec()));
     }
     
     Err(anyhow!("no private key found"))

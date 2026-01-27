@@ -1,0 +1,15 @@
+LOCUS       TEST001                  100 bp    DNA     linear   TST 22-DEC-2025
+DEFINITION  Test sequence for BioPiracy testing
+ACCESSION   TEST001
+VERSION     TEST001.1
+KEYWORDS    .
+SOURCE      synthetic construct
+  ORGANISM  synthetic construct
+FEATURES             Location/Qualifiers
+     source          1..100
+                     /organism="synthetic construct"
+                     /mol_type="other DNA"
+ORIGIN      
+        1 acgtacgtac gtacgttacg tacgttacgt acgttacgta cgttacgtac gttacgtacg
+       61 ttacgtacgt tacgtacgtt acgtacgtta cgtacgttac
+//

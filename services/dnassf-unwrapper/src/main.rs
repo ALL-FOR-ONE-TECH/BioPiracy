@@ -65,7 +65,7 @@ async fn handle_unwrap(store: keystore::KeyStore, req: UnwrapReq) -> UnwrapResp 
     use base64::{Engine as _, engine::general_purpose};
     
     // AuthZ via mTLS is enforced in tls::load_server_config via client CA; additional policy can be added here.
-    if req.mode != dnassf::format::KeyWrapMode::X25519Seal as u8 {
+    if req.mode != dnassf::KeyWrapMode::X25519Seal as u8 {
         return UnwrapResp { ok: false, sym_key_b64: None, error_code: Some("ERR_UNSUPPORTED_WRAP".into()) };
     }
     if !store.allow(&req.key_fingerprint) {
