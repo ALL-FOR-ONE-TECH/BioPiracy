@@ -2,6 +2,7 @@
 members = [
     "core/dnassf",
     "apps/dnassf-cli",
+    "apps/desktop/src-tauri",
     "services/dnassf-unwrapper",
 ]
 resolver = "2"

@@ -1,7 +1,12 @@
 # Rust build artifacts
 /target
 **/target/
-Cargo.lock
+
+# Node.js
+node_modules/
+**/node_modules/
+dist/
+**/dist/
 
 # IDE and editor files
 .vscode/
@@ -42,3 +47,12 @@ cobertura.xml
 # Environment files
 .env
 .env.local
+*.dnassf
+*.fasta
+*.fa
+*.fastq
+*.fq
+*.gb
+*.gbk
+*.txt
+*.zip

@@ -27,17 +27,17 @@ pub fn create_dnassf(
     mut flags: Flags,
     mut header: HeaderV1,
 ) -> Result<Vec<u8>> {
-    // Optional compress
-    let payload_raw = if flags.compressed() { compress::compress_zlib(input)? } else { input.to_vec() };
-
-    // Optional DNA 2-bit pack
-    let payload = if flags.dna_2bit() {
-        let (packed, dna_len) = dna::encode_2bit_and_pack(&payload_raw);
+    // Optional DNA 2-bit pack (MUST happen before compression - works on DNA bases)
+    let payload_dna = if flags.dna_2bit() {
+        let (packed, dna_len) = dna::encode_2bit_and_pack(input);
         header.dna_length = dna_len as u64;
         packed
     } else {
-        payload_raw
+        input.to_vec()
     };
+
+    // Optional compress (happens after 2-bit packing)
+    let payload = if flags.compressed() { compress::compress_zlib(&payload_dna)? } else { payload_dna };
 
     // Header JSON and hash
     let header_json = serde_json::to_vec(&header)?;
@@ -171,12 +171,12 @@ pub fn open_dnassf(file: &[u8], key_source: KeySource) -> Result<Vec<u8>> {
     // Zeroize key
     sym_key.zeroize();
 
-    // Unpack
-    if flags.dna_2bit() {
-        plaintext = dna::unpack_and_decode_2bit(&plaintext, Some(header.dna_length as usize))?;
-    }
+    // Unpack - reverse order of encryption: decompress first, then 2-bit unpack
     if flags.compressed() {
         plaintext = compress::decompress_zlib(&plaintext)?;
+    }
+    if flags.dna_2bit() {
+        plaintext = dna::unpack_and_decode_2bit(&plaintext, Some(header.dna_length as usize))?;
     }
 
     Ok(plaintext)
