@@ -31,7 +31,12 @@
         "removeFile": true,
         "renameFile": true,
         "exists": true,
-        "scope": ["$APP/*", "$DOCUMENT/*", "$HOME/*", "**"]
+        "scope": [
+          "$APP/*",
+          "$DOCUMENT/*",
+          "$HOME/*",
+          "**"
+        ]
       },
       "path": {
         "all": true
@@ -65,8 +70,7 @@
         "signingIdentity": null
       },
       "resources": [],
-      "shortDescription": "DNASSF - Secure DNA Storage",
-      "targets": "all",
+      "targets": [],
       "windows": {
         "certificateThumbprint": null,
         "digestAlgorithm": "sha256",

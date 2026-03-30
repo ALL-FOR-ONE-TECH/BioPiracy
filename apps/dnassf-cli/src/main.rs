@@ -182,6 +182,10 @@ enum Cmd {
         #[arg(long)]
         dna2bit: bool,
         
+        /// Preserve original file format (do not extract raw bases)
+        #[arg(long)]
+        preserve_format: bool,
+        
         /// Optional custom file ID
         #[arg(long)]
         file_id: Option<String>,
@@ -438,7 +442,8 @@ async fn main() -> Result<()> {
         Cmd::Fasta2Dnassf { input, output, recipient_x25519_pub } => {
             // Read FASTA and extract bases
             let text = fs::read_to_string(&input).context("read fasta")?;
-            let bases = fasta_extract_bases(&text);
+            let (bases, has_u) = fasta_extract_bases(&text);
+            if has_u { println!("ℹ️  Detected RNA sequence (U→T conversion for storage)"); }
             // Hash bases (SHA-512) for integrity metadata
             let hash = Sha512::digest(&bases);
 
@@ -456,7 +461,13 @@ async fn main() -> Result<()> {
                 let pk = x25519_dalek::PublicKey::from(&sk);
                 let pubhex = hex::encode(pk.as_bytes());
                 let fp = fingerprint_x25519(pk.as_bytes());
-                eprintln!("[demo] generated recipient X25519 keypair:\n  pub={}\n  sec={}\n  fp={}", pubhex, hex::encode(sk.as_bytes()), fp);
+                eprintln!("⚠️  WARNING: Secret key displayed only once!");
+                eprintln!("⚠️  Save immediately - cannot be recovered!");
+                eprintln!("[demo] generated recipient X25519 keypair:");
+                eprintln!("  pub: {}", pubhex);
+                eprintln!("  sec: {}", hex::encode(sk.as_bytes()));
+                eprintln!("  fp:  {}", fp);
+                eprintln!("\n🔒 Store securely in a password manager or wrap it.");
                 (pk.as_bytes().to_vec(), fp, Some(hex::encode(sk.as_bytes())))
             };
 
@@ -488,7 +499,8 @@ async fn main() -> Result<()> {
         }
         Cmd::Fastq2Dnassf { input, output, recipient_x25519_pub } => {
             let text = fs::read_to_string(&input).context("read fastq")?;
-            let bases = fastq_extract_bases(&text)?;
+            let (bases, has_u) = fastq_extract_bases(&text)?;
+            if has_u { println!("ℹ️  Detected RNA sequence (U→T conversion for storage)"); }
             let hash = Sha512::digest(&bases);
             let now = OffsetDateTime::now_utc().format(&time::format_description::well_known::Rfc3339).unwrap();
             let notes = Some(format!("sha512:{}", hex::encode(hash)));
@@ -514,7 +526,8 @@ async fn main() -> Result<()> {
         }
         Cmd::Genbank2Dnassf { input, output, recipient_x25519_pub } => {
             let text = fs::read_to_string(&input).context("read genbank")?;
-            let bases = genbank_extract_bases(&text);
+            let (bases, has_u) = genbank_extract_bases(&text);
+            if has_u { println!("ℹ️  Detected RNA sequence (U→T conversion for storage)"); }
             let hash = Sha512::digest(&bases);
             let now = OffsetDateTime::now_utc().format(&time::format_description::well_known::Rfc3339).unwrap();
             let notes = Some(format!("sha512:{}", hex::encode(hash)));
@@ -541,11 +554,12 @@ async fn main() -> Result<()> {
         Cmd::ToDnassf { input, output, recipient_x25519_pub } => {
             let text = fs::read_to_string(&input).context("read input")?;
             let fmt = detect_format(&text);
-            let bases = match fmt {
+            let (bases, has_u) = match fmt {
                 FileFmt::Fasta => fasta_extract_bases(&text),
                 FileFmt::Fastq => fastq_extract_bases(&text)?,
                 FileFmt::Genbank => genbank_extract_bases(&text),
             };
+            if has_u { println!("ℹ️  Detected RNA sequence (U→T conversion for storage)"); }
             let hash = Sha512::digest(&bases);
             let now = OffsetDateTime::now_utc().format(&time::format_description::well_known::Rfc3339).unwrap();
             let notes = Some(format!("sha512:{}", hex::encode(hash)));
@@ -573,55 +587,66 @@ async fn main() -> Result<()> {
             let file = fs::read(&input).context("read file")?;
             let sk_vec = hex::decode(x25519_secret).unwrap();
             let sk: [u8;32] = sk_vec.as_slice().try_into().unwrap();
-            let (pt, hdr_notes) = decrypt_and_read_header_notes(&file, KeySource::X25519Secret(&sk))?;
-            verify_sha512(&pt, hdr_notes.as_deref());
-            // pt contains ASCII bases (since we packed from ASCII)
-            let mut fasta = Vec::new();
-            fasta.extend_from_slice(b">recovered\n");
-            for chunk in pt.chunks(60) { fasta.extend_from_slice(chunk); fasta.push(b'\n'); }
-            fs::write(output, fasta)?;
+            let (pt, header) = decrypt_and_read_header(&file, KeySource::X25519Secret(&sk))?;
+            verify_sha512(&pt, header.notes.as_deref());
+            if header.dna_encoding == "preserved" {
+                fs::write(output, pt)?;
+            } else {
+                let mut fasta = Vec::new();
+                fasta.extend_from_slice(b">recovered\n");
+                for chunk in pt.chunks(60) { fasta.extend_from_slice(chunk); fasta.push(b'\n'); }
+                fs::write(output, fasta)?;
+            }
         }
         Cmd::Dnassf2Fastq { input, output, x25519_secret } => {
             let file = fs::read(&input).context("read file")?;
             let sk_vec = hex::decode(x25519_secret).unwrap();
             let sk: [u8;32] = sk_vec.as_slice().try_into().unwrap();
-            let (pt, hdr_notes) = decrypt_and_read_header_notes(&file, KeySource::X25519Secret(&sk))?;
-            verify_sha512(&pt, hdr_notes.as_deref());
-            // Build FASTQ with dummy high-quality 'I'
-            let mut out = Vec::new();
-            out.extend_from_slice(b"@recovered\n");
-            for chunk in pt.chunks(80) { out.extend_from_slice(chunk); out.push(b'\n'); }
-            out.extend_from_slice(b"+\n");
-            for chunk in pt.chunks(80) { out.extend(std::iter::repeat(b'I').take(chunk.len())); out.push(b'\n'); }
-            fs::write(output, out)?;
+            let (pt, header) = decrypt_and_read_header(&file, KeySource::X25519Secret(&sk))?;
+            verify_sha512(&pt, header.notes.as_deref());
+            if header.dna_encoding == "preserved" {
+                fs::write(output, pt)?;
+            } else {
+                let mut out = Vec::new();
+                out.extend_from_slice(b"@recovered\n");
+                for chunk in pt.chunks(80) { out.extend_from_slice(chunk); out.push(b'\n'); }
+                out.extend_from_slice(b"+\n");
+                for chunk in pt.chunks(80) { out.extend(std::iter::repeat(b'I').take(chunk.len())); out.push(b'\n'); }
+                fs::write(output, out)?;
+            }
         }
         Cmd::FromDnassf { input, output, x25519_secret, unwrap_url, mtls_cert, mtls_key, ca_cert, format } => {
             let file = fs::read(&input).context("read file")?;
-            let (pt, hdr_notes) = if let Some(sk_arr) = opt_hex32_to_arr(x25519_secret.as_deref())? {
-                decrypt_and_read_header_notes(&file, KeySource::X25519Secret(&sk_arr))?
+            let (pt, header) = if let Some(sk_arr) = opt_hex32_to_arr(x25519_secret.as_deref())? {
+                decrypt_and_read_header(&file, KeySource::X25519Secret(&sk_arr))?
             } else if let (Some(url), Some(cert), Some(key), Some(ca)) = (unwrap_url, mtls_cert, mtls_key, ca_cert) {
                 let cc = fs::read(cert)?; let ck = fs::read(key)?; let ca = fs::read(ca)?;
-                decrypt_and_read_header_notes(&file, KeySource::RemoteService { url, mtls_client_cert: cc, mtls_client_key: ck, ca_cert: ca })?
+                decrypt_and_read_header(&file, KeySource::RemoteService { url, mtls_client_cert: cc, mtls_client_key: ck, ca_cert: ca })?
             } else {
                 anyhow::bail!("Provide either --x25519_secret or --unwrap_url with --mtls-cert/--mtls-key/--ca-cert")
             };
-            verify_sha512(&pt, hdr_notes.as_deref());
-            match format.as_str() {
-                "fasta" => {
-                    let mut fasta = Vec::new();
-                    fasta.extend_from_slice(b">recovered\n");
-                    for chunk in pt.chunks(60) { fasta.extend_from_slice(chunk); fasta.push(b'\n'); }
-                    fs::write(output, fasta)?;
+            verify_sha512(&pt, header.notes.as_deref());
+            
+            if header.dna_encoding == "preserved" {
+                fs::write(output, pt)?;
+            } else {
+                match format.as_str() {
+                    "fasta" => {
+                        let mut fasta = Vec::new();
+                        fasta.extend_from_slice(b">recovered\n");
+                        for chunk in pt.chunks(60) { fasta.extend_from_slice(chunk); fasta.push(b'\n'); }
+                        fs::write(output, fasta)?;
+                    }
+                    "fastq" => {
+                        let mut outv = Vec::new();
+                        outv.extend_from_slice(b"@recovered\n");
+                        for chunk in pt.chunks(80) { outv.extend_from_slice(chunk); outv.push(b'\n'); }
+                        outv.extend_from_slice(b"+\n");
+                        for chunk in pt.chunks(80) { outv.extend(std::iter::repeat(b'I').take(chunk.len())); outv.push(b'\n'); }
+                        fs::write(output, outv)?;
+                    }
+                    _ => anyhow::bail!("unsupported --format; use fasta or fastq"),
                 }
-                "fastq" => {
-                    let mut outv = Vec::new();
-                    outv.extend_from_slice(b"@recovered\n");
-                    for chunk in pt.chunks(80) { outv.extend_from_slice(chunk); outv.push(b'\n'); }
-                    outv.extend_from_slice(b"+\n");
-                    for chunk in pt.chunks(80) { outv.extend(std::iter::repeat(b'I').take(chunk.len())); outv.push(b'\n'); }
-                    fs::write(output, outv)?;
-                }
-                _ => anyhow::bail!("unsupported --format; use fasta or fastq"),
             }
         }
         Cmd::Inspect { input } => {
@@ -827,17 +852,17 @@ async fn main() -> Result<()> {
         }
         Cmd::Verify { input, x25519_secret, unwrap_url, mtls_cert, mtls_key, ca_cert } => {
             let file = fs::read(&input).context("read file")?;
-            let (pt, hdr_notes) = if let Some(hexsk) = x25519_secret {
+            let (pt, header) = if let Some(hexsk) = x25519_secret {
                 let sk_vec = hex::decode(hexsk).unwrap();
                 let sk: [u8;32] = sk_vec.as_slice().try_into().unwrap();
-                decrypt_and_read_header_notes(&file, KeySource::X25519Secret(&sk))?
+                decrypt_and_read_header(&file, KeySource::X25519Secret(&sk))?
             } else if let (Some(url), Some(cert), Some(key), Some(ca)) = (unwrap_url, mtls_cert, mtls_key, ca_cert) {
                 let cc = fs::read(cert)?; let ck = fs::read(key)?; let ca = fs::read(ca)?;
-                decrypt_and_read_header_notes(&file, KeySource::RemoteService { url, mtls_client_cert: cc, mtls_client_key: ck, ca_cert: ca })?
+                decrypt_and_read_header(&file, KeySource::RemoteService { url, mtls_client_cert: cc, mtls_client_key: ck, ca_cert: ca })?
             } else {
                 anyhow::bail!("Provide either --x25519_secret or --unwrap_url with --mtls-cert/--mtls-key/--ca-cert")
             };
-            verify_sha512(&pt, hdr_notes.as_deref());
+            verify_sha512(&pt, header.notes.as_deref());
             println!("verify: ok (decryption + integrity)\nlen={} bytes", pt.len());
         }
         
@@ -1086,23 +1111,37 @@ async fn main() -> Result<()> {
             }
         }
         
-        Cmd::EncryptAuto { input, compress, dna2bit, file_id, recipient_age_pub } => {
+        Cmd::EncryptAuto { input, compress, dna2bit, preserve_format, file_id, recipient_age_pub } => {
+            if preserve_format && dna2bit {
+                anyhow::bail!("Cannot use both --preserve-format and --dna2bit simultaneously.");
+            }
+
             // 1. Auto-detect encoding and read file
             println!("📖 Reading file with auto-encoding detection...");
             let content = read_file_smart(&input)
                 .context("Failed to read file with encoding detection")?;
             
-            // 2. Extract DNA bases (auto-detect format)
-            let bases = smart_extract_bases(&content)?;
+            // 2. Extract DNA bases (auto-detect format) or preserve format
             let format_detected = detect_format(&content);
-            let format_str = match format_detected {
+            let format_base_str = match format_detected {
                 FileFmt::Fasta => "FASTA",
                 FileFmt::Fastq => "FASTQ",
                 FileFmt::Genbank => "GenBank",
             };
+
+            let (bases, format_str) = if preserve_format {
+                (content.clone().into_bytes(), format!("{} (Preserved)", format_base_str))
+            } else {
+                let bases = smart_extract_bases(&content)?;
+                (bases, format_base_str.to_string())
+            };
             
             println!("✓ Detected format: {}", format_str);
-            println!("✓ Extracted {} bases", bases.len());
+            if preserve_format {
+                println!("✓ Preserving {} bytes of raw content", bases.len());
+            } else {
+                println!("✓ Extracted {} bases", bases.len());
+            }
             
             // 3. Generate keypair
             let (recip_pub, fp, demo_secret) = select_or_generate_recipient(None)?;
@@ -1127,7 +1166,7 @@ async fn main() -> Result<()> {
                 key_fingerprint: fp.clone(),
                 sym_algo: "AES-256-GCM".into(),
                 kdf: "HKDF-SHA256".into(),
-                dna_encoding: if dna2bit { "2bit_packed".into() } else { "raw".into() },
+                dna_encoding: if dna2bit { "2bit_packed".into() } else if preserve_format { "preserved".into() } else { "raw".into() },
                 dna_length: 0,
                 constraints: Constraints { gc_min: None, gc_max: None, max_homopolymer: None },
                 policy: Policy { unwrap_requires: None },
@@ -1432,18 +1471,20 @@ fn fingerprint_x25519(pubkey: &[u8]) -> String {
     format!("x25519 SHA256:{}", b64)
 }
 
-fn fasta_extract_bases(text: &str) -> Vec<u8> {
+fn fasta_extract_bases(text: &str) -> (Vec<u8>, bool) {
     let mut out = Vec::with_capacity(text.len());
+    let mut has_u = false;
     for line in text.lines() {
         if line.starts_with('>') { continue; }
         for b in line.bytes() {
             match b {
                 b'A'|b'a'|b'C'|b'c'|b'G'|b'g'|b'T'|b't' => out.push(b.to_ascii_uppercase()),
+                b'U'|b'u' => { has_u = true; out.push(b'T'); }
                 _ => {},
             }
         }
     }
-    out
+    (out, has_u)
 }
 
 fn print_dnassf_summary(file: &[u8], fp: &str) {
@@ -1476,10 +1517,11 @@ fn detect_format(text: &str) -> FileFmt {
     FileFmt::Genbank
 }
 
-fn fastq_extract_bases(text: &str) -> Result<Vec<u8>> {
+fn fastq_extract_bases(text: &str) -> Result<(Vec<u8>, bool)> {
     // FASTQ records: @id, sequence, +, quality
     let mut lines = text.lines();
     let mut out = Vec::new();
+    let mut has_u = false;
     loop {
         let Some(h) = lines.next() else { break };
         if !h.starts_with('@') { anyhow::bail!("invalid FASTQ: header must start with @"); }
@@ -1489,25 +1531,34 @@ fn fastq_extract_bases(text: &str) -> Result<Vec<u8>> {
         let Some(qual) = lines.next() else { break };
         if qual.len() != seq.len() { anyhow::bail!("invalid FASTQ: quality length mismatch"); }
         for b in seq.bytes() {
-            match b { b'A'|b'a'|b'C'|b'c'|b'G'|b'g'|b'T'|b't' => out.push(b.to_ascii_uppercase()), _ => {} }
+            match b { 
+                b'A'|b'a'|b'C'|b'c'|b'G'|b'g'|b'T'|b't' => out.push(b.to_ascii_uppercase()),
+                b'U'|b'u' => { has_u = true; out.push(b'T'); }
+                _ => {} 
+            }
         }
     }
-    Ok(out)
+    Ok((out, has_u))
 }
 
-fn genbank_extract_bases(text: &str) -> Vec<u8> {
+fn genbank_extract_bases(text: &str) -> (Vec<u8>, bool) {
     let mut in_origin = false;
     let mut out = Vec::new();
+    let mut has_u = false;
     for line in text.lines() {
         if line.starts_with("ORIGIN") { in_origin = true; continue; }
         if in_origin {
             if line.starts_with("//") { break; }
             for b in line.bytes() {
-                match b { b'A'|b'a'|b'C'|b'c'|b'G'|b'g'|b'T'|b't' => out.push(b.to_ascii_uppercase()), _ => {} }
+                match b { 
+                    b'A'|b'a'|b'C'|b'c'|b'G'|b'g'|b'T'|b't' => out.push(b.to_ascii_uppercase()),
+                    b'U'|b'u' => { has_u = true; out.push(b'T'); }
+                    _ => {} 
+                }
             }
         }
     }
-    out
+    (out, has_u)
 }
 
 fn select_or_generate_recipient(recipient_x25519_pub: Option<String>) -> Result<(Vec<u8>, String, Option<String>)> {
@@ -1519,13 +1570,19 @@ fn select_or_generate_recipient(recipient_x25519_pub: Option<String>) -> Result<
         let sk = x25519_dalek::StaticSecret::random_from_rng(rand::rngs::OsRng);
         let pk = x25519_dalek::PublicKey::from(&sk);
         let fp = fingerprint_x25519(pk.as_bytes());
-        eprintln!("[demo] generated recipient X25519 keypair:\n  pub={}\n  sec={}\n  fp={}", hex::encode(pk.as_bytes()), hex::encode(sk.as_bytes()), fp);
+        eprintln!("⚠️  WARNING: Secret key displayed only once!");
+        eprintln!("⚠️  Save immediately - cannot be recovered!");
+        eprintln!("[demo] generated recipient X25519 keypair:");
+        eprintln!("  pub: {}", hex::encode(pk.as_bytes()));
+        eprintln!("  sec: {}", hex::encode(sk.as_bytes()));
+        eprintln!("  fp:  {}", fp);
+        eprintln!("\n🔒 Store securely in a password manager or wrap it.");
         Ok((pk.as_bytes().to_vec(), fp, Some(hex::encode(sk.as_bytes()))))
     }
 }
 
-fn decrypt_and_read_header_notes(file: &[u8], source: KeySource) -> Result<(Vec<u8>, Option<String>)> {
-    // Parse header JSON first to capture notes
+fn decrypt_and_read_header(file: &[u8], source: KeySource) -> Result<(Vec<u8>, HeaderV1)> {
+    // Parse header JSON first
     use bytes::Buf;
     let mut rd = std::io::Cursor::new(file);
     let mut magic = [0u8;8]; let _ = rd.copy_to_slice(&mut magic);
@@ -1534,7 +1591,7 @@ fn decrypt_and_read_header_notes(file: &[u8], source: KeySource) -> Result<(Vec<
     let mut hdr = vec![0u8; hl]; let _ = rd.copy_to_slice(&mut hdr);
     let header: HeaderV1 = serde_json::from_slice(&hdr)?;
     let pt = open_dnassf(file, source)?;
-    Ok((pt, header.notes))
+    Ok((pt, header))
 }
 
 fn verify_sha512(bases: &[u8], notes: Option<&str>) {
@@ -1599,34 +1656,35 @@ fn smart_extract_bases(text: &str) -> Result<Vec<u8>> {
     let text = text.trim();
     
     // Check if it's a file format (FASTA, FASTQ, GenBank)
-    if text.starts_with('>') || text.contains("\n>") {
+    let (bases, has_u) = if text.starts_with('>') || text.contains("\n>") {
         // FASTA
-        return Ok(fasta_extract_bases(text));
+        Ok(fasta_extract_bases(text))
     } else if text.starts_with('@') && text.contains("\n+") {
         // FASTQ
-        return fastq_extract_bases(text);
+        fastq_extract_bases(text)
     } else if text.contains("LOCUS") || text.contains("ORIGIN") {
         // GenBank
-        return Ok(genbank_extract_bases(text));
-    }
-    
-    // Otherwise treat as raw sequence (filter out non-ACGTU)
-    let mut bases = Vec::new();
-    let mut has_u = false;
-    
-    for b in text.bytes() {
-        match b {
-            b'A'|b'a' => bases.push(b'A'),
-            b'C'|b'c' => bases.push(b'C'),
-            b'G'|b'g' => bases.push(b'G'),
-            b'T'|b't' => bases.push(b'T'),
-            b'U'|b'u' => {
-                has_u = true;
-                bases.push(b'T'); // Convert U to T for storage
+        Ok(genbank_extract_bases(text))
+    } else {
+        // Otherwise treat as raw sequence (filter out non-ACGTU)
+        let mut bases = Vec::new();
+        let mut has_u = false;
+        
+        for b in text.bytes() {
+            match b {
+                b'A'|b'a' => bases.push(b'A'),
+                b'C'|b'c' => bases.push(b'C'),
+                b'G'|b'g' => bases.push(b'G'),
+                b'T'|b't' => bases.push(b'T'),
+                b'U'|b'u' => {
+                    has_u = true;
+                    bases.push(b'T'); // Convert U to T for storage
+                }
+                _ => {} // Skip whitespace, numbers, etc.
             }
-            _ => {} // Skip whitespace, numbers, etc.
         }
-    }
+        Ok((bases, has_u))
+    }?;
     
     if has_u {
         println!("ℹ️  Detected RNA sequence (U→T conversion for storage)");

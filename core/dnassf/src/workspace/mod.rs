@@ -103,6 +103,16 @@ impl Workspace {
         let metadata: WorkspaceMetadata = serde_json::from_slice(&header_json)?;
         let header_hash = Sha256::digest(&header_json);
 
+        // Extract recipient public key from the key source to allow appending/saving later
+        let recipient_pub = match &key_source {
+            crate::KeySource::X25519Secret(sk) => {
+                let secret = x25519_dalek::StaticSecret::from(**sk);
+                let pk = x25519_dalek::PublicKey::from(&secret);
+                pk.as_bytes().to_vec()
+            }
+            _ => vec![], // Will fail during save() if mutated
+        };
+
         // Unwrap symmetric key
         let mut sym_key = unwrap_symmetric_key(
             header.wrap_mode,
@@ -145,7 +155,7 @@ impl Workspace {
             db_path,
             work_dir,
             serializer,
-            recipient_pub: vec![], // Not needed for loaded workspace
+            recipient_pub, // Populated from key_source to allow subsequent saves
             wrap_mode: KeyWrapMode::X25519Seal, // Default, will be overridden on save
         })
     }

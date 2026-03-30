@@ -95,6 +95,50 @@ pub fn generate_age_keypair() -> Result<(String, String)> {
     Ok((private_key, public_key))
 }
 
+/// Wrap a DNASSF secret key using multiple Age public keys (multi-recipient)
+///
+/// This encrypts the 32-byte DNASSF key with Age for multiple recipients.
+/// Any one of the recipients can unwrap the key using their own Age private key.
+/// This is implemented as a single Age payload with multiple recipient stanzas.
+///
+/// # Arguments
+/// * `dnassf_secret` - The 32-byte DNASSF encryption key to wrap
+/// * `age_pub_keys` - Slice of Age public keys (bech32 format), one per recipient
+pub fn wrap_key_with_multiple_age_pubs(
+    dnassf_secret: &[u8; 32],
+    age_pub_keys: &[&str],
+) -> Result<Vec<u8>> {
+    if age_pub_keys.is_empty() {
+        return Err(anyhow!("At least one Age public key is required"));
+    }
+
+    // Parse all Age public keys and box them as trait objects
+    let mut recipients: Vec<Box<dyn age::Recipient + Send>> =
+        Vec::with_capacity(age_pub_keys.len());
+    for (i, key) in age_pub_keys.iter().enumerate() {
+        let r: age::x25519::Recipient = key
+            .parse()
+            .map_err(|e| anyhow!("Failed to parse Age public key #{}: {}", i + 1, e))?;
+        recipients.push(Box::new(r) as Box<dyn age::Recipient + Send>);
+    }
+
+    // Encrypt for all recipients in a single Age payload
+    let encryptor = age::Encryptor::with_recipients(recipients)
+        .context("Failed to create Age encryptor")?;
+
+    let mut encrypted = vec![];
+    let mut writer = encryptor
+        .wrap_output(&mut encrypted)
+        .context("Failed to wrap Age output")?;
+
+    writer
+        .write_all(dnassf_secret)
+        .context("Failed to write secret to encryptor")?;
+    writer.finish().context("Failed to finish encryption")?;
+
+    Ok(encrypted)
+}
+
 /// Save Age keys to files
 pub fn save_age_keys(
     private_key: &str,
