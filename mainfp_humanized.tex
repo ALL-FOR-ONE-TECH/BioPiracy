@@ -1,0 +1,1476 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% BIOCRYPT: Secure DNA Sequence Storage and Transport
+% IAJIT Format: full-width header + two-column body
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\documentclass[10pt,twocolumn,a4paper]{article}
+
+%% ── Packages ─────────────────────────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{times}                  % Times New Roman throughout
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cite}
+\usepackage{float}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{microtype}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{balance}
+
+%% ── TikZ libraries ───────────────────────────────────────────────────
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, calc,
+                backgrounds, decorations.pathreplacing}
+\pgfplotsset{compat=1.17}
+
+%% ── Colors ───────────────────────────────────────────────────────────
+\definecolor{primaryblue}{RGB}{0,84,159}
+\definecolor{secondarygreen}{RGB}{87,171,39}
+
+%% ── Page geometry (IAJIT: A4, 1.5 cm margins, 0.5 cm column sep) ─────
+\usepackage[a4paper,
+            top=1.5cm, bottom=2cm,
+            left=1.5cm, right=1.5cm,
+            columnsep=0.6cm]{geometry}
+
+%% ── Section heading style (bold, small-caps-like, flush left) ─────────
+\usepackage{titlesec}
+\titleformat{\section}{\normalsize\bfseries\MakeUppercase}{}{0em}{}
+\titlespacing{\section}{0pt}{6pt}{3pt}
+\titleformat{\subsection}{\normalsize\bfseries\itshape}{}{0em}{}
+\titlespacing{\subsection}{0pt}{5pt}{2pt}
+
+%% ── Caption style ────────────────────────────────────────────────────
+\captionsetup{font=small, labelfont=bf, skip=4pt}
+
+%% ── Abstract / keywords environment (full-width, italic body) ────────
+\newenvironment{IAJITabstract}{%
+  \small
+  \noindent\textbf{Abstract:} \itshape}{}
+
+\newenvironment{IAJITkeywords}{%
+  \vspace{4pt}\small
+  \noindent\textbf{Keywords:} \itshape}{}
+
+%% ── Suppress date ────────────────────────────────────────────────────
+\date{}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{document}
+
+%% ══════════════════════════════════════════════════════════════════════
+%%  FULL-WIDTH HEADER BLOCK  (title · authors · abstract · keywords)
+%% ══════════════════════════════════════════════════════════════════════
+\twocolumn[{%
+\begin{@twocolumnfalse}
+
+%% ── Title ─────────────────────────────────────────────────────────────
+\begin{center}
+  {\Large\bfseries
+    BIOCRYPT: An Advanced DNA-Based Cryptographic Security Framework
+  \par}
+  \vspace{10pt}
+
+%% ── Authors row 1 (three authors) ────────────────────────────────────
+  \begin{tabular}{ccc}
+    \begin{tabular}[t]{c}
+      \textbf{V V Karthikeyan}\\[1pt]
+      {\small Department of Computer Science}\\[-1pt]
+      {\small Panimalar Engineering College}\\[-1pt]
+      {\small Chennai, India}\\[-1pt]
+      {\small karthikeyan56v@gmail.com}
+    \end{tabular}
+    &
+    \begin{tabular}[t]{c}
+      \textbf{Gowtham S}\\[1pt]
+      {\small Department of Computer Science}\\[-1pt]
+      {\small Panimalar Engineering College}\\[-1pt]
+      {\small Chennai, India}\\[-1pt]
+      {\small sgowtham28122004@gmail.com}
+    \end{tabular}
+    &
+    \begin{tabular}[t]{c}
+      \textbf{Gowtham P}\\[1pt]
+      {\small Department of Computer Science}\\[-1pt]
+      {\small Panimalar Engineering College}\\[-1pt]
+      {\small Chennai, India}\\[-1pt]
+      {\small gowtham12b222@gmail.com}
+    \end{tabular}
+  \end{tabular}
+
+  \vspace{6pt}
+
+%% ── Authors row 2 (two authors, centered) ────────────────────────────
+  \begin{tabular}{cc}
+    \begin{tabular}[t]{c}
+      \textbf{Sathiya V}\\[1pt]
+      {\small Department of Computer Science}\\[-1pt]
+      {\small Panimalar Engineering College}\\[-1pt]
+      {\small Chennai, India}\\[-1pt]
+      {\small deviviji2000@yahoo.co.in}
+    \end{tabular}
+    &
+    \begin{tabular}[t]{c}
+      \textbf{Balaji S}\\[1pt]
+      {\small Department of Computer Science}\\[-1pt]
+      {\small Panimalar Engineering College}\\[-1pt]
+      {\small Chennai, India}\\[-1pt]
+      {\small balajiit@gmail.com}
+    \end{tabular}
+  \end{tabular}
+\end{center}
+
+\vspace{8pt}\hrule\vspace{6pt}
+
+%% ── Abstract ──────────────────────────────────────────────────────────
+\begin{IAJITabstract}
+The volume of data being produced in genomic form is quite emphatic. According to the recent estimates, over the years the genomes' production is beyond 40 exabytes each year. As the cost of sequencing drops, the amount of genomic data being held keeps increasing. Although with the various cryptographic frameworks available, keeping the genomic data safe over the years of its life cycle i.e., while generating, sharing and storing the data remained an open architectural problem. The paper presents BIOCRYPT, an application-specific cryptographic framework that brings systems engineering to genomic security, implementing the DNASSF (DNA Secure Storage Format) to protect DNA and RNA sequence data at rest and in transit.
+
+Rather than inventing new cryptographic primitives, BIOCRYPT's novelty lies in its native integration of genomics with proven security standards. For authenticated encryption of data, AES-256-GCM is used. The key exchange is managed by X25519 (an elliptic curve Diffie-Hellman), and session keys are securely wrapped using the Age protocol. A significant system-level optimization is the pre-encryption 2-bit encoding of nucleotides, a standard bioinformatics technique that we apply directly into the AEAD pipeline to compress payloads by roughly 75\% before encryption overhead is applied, maximizing throughput.
+
+The system natively recognizes FASTA, FASTQ, and GenBank inputs, normalizing RNA sequences to the DNA alphabet without manual pre-processing. Multi-sequence encrypted workspaces let research teams store datasets in one protected container while keeping per-file access controls intact. In our tests, BIOCRYPT achieved robust encryption throughput suitable for routine laboratory workflows. Crucially, BIOCRYPT is built in Rust, eliminating classes of memory safety bugs that plague security-critical native code, offering strong probabilistic security guarantees under standard threat models.
+\end{IAJITabstract}
+
+\vspace{4pt}
+
+%% ── Keywords ──────────────────────────────────────────────────────────
+\begin{IAJITkeywords}
+DNA encryption, genomic security, bioinformatics, AES-256-GCM,
+authenticated encryption, X25519, elliptic curve cryptography,
+key management, DNASSF protocol
+\end{IAJITkeywords}
+
+\vspace{6pt}
+
+\vspace{8pt}\hrule\vspace{10pt}
+
+\end{@twocolumnfalse}
+}]% end \twocolumn[...]
+\IEEEtitleabstractindextext{%
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% SECTION 1: INTRODUCTION
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Introduction}
+
+Sequencing technology has improved so quickly over the past two decades
+that genomic data now accumulates faster than most organisations know
+what to do with it---current estimates put global annual production above
+forty exabytes, and the trend shows no signs of slowing as per-genome
+costs continue to fall \cite{grandview2023}. This explosion in data
+volume drags along a correspondingly serious set of security obligations.
+Genetic information must be kept confidential, its integrity must be
+verifiable, and it must remain accessible to authorised parties throughout
+a lifecycle that can span many years and multiple institutions.
+
+What makes genomics especially difficult from a privacy standpoint is the
+immutability of the underlying data. You are able to revoke a password or reissue a certificate.; you cannot change your DNA. Once a sequence leaks, that
+exposure is permanent, and its consequences reach beyond the individual to
+relatives who share overlapping genetic material \cite{naveed2015privacy}.
+Beyond the privacy dimension, genetic sequences carry real commercial
+value---pharmaceutical research, personalised medicine, and biotech
+product development all depend on proprietary sequence data, which makes
+genomic repositories attractive targets for intellectual property theft as
+well as straightforward privacy violations \cite{kim2022security}.
+
+Generic file-level encryption handles basic confidentiality well enough,
+but it was never designed with genomics in mind. FASTA, FASTQ, and GenBank
+files carry domain-specific metadata and structural invariants that must
+survive a round trip through encryption and decryption unchanged.
+Multi-institutional research pipelines add another layer of complexity:
+collaborators spread across different organisations and jurisdictions need
+a key management scheme that grants the right people access without
+accidentally leaking key material to everyone else.
+
+Our answer to these requirements is BIOCRYPT, built around a new
+specification we call the DNASSF (DNA Secure Storage Format) protocol.
+Rather than bolting standard encryption onto existing file formats after
+the fact, we designed BIOCRYPT from the ground up to treat genomic data
+as the primary use case. The main contributions are as follows.
+
+\begin{enumerate}
+  \item A self-describing binary container that stores encrypted DNA
+    sequences compactly while natively parsing and preserving associated
+    metadata (e.g. qualities in FASTQ), bypassing the common flaws of generic wrappers.
+  \item A 2-bit nucleotide encoding step, leveraging standard bioinformatics
+    optimizations pre-encryption, that cuts payload data
+    volume by 75\%, meaningfully accelerating downstream throughput across disks.
+  \item A layered security design pairing AES-256-GCM authenticated
+    encryption with X25519 key exchange---standard primitives with
+    well-understood security proofs.
+  \item An Age-based key wrapping scheme that lets senders securely
+    deliver session keys across organisational boundaries over
+    untrusted channels.
+  \item Automatic format and encoding detection covering FASTA, FASTQ,
+    and GenBank inputs, so operators do not need to pre-process files
+    before feeding them into the pipeline.
+\end{enumerate}
+
+The rest of the paper is structured as follows. Section~\ref{sec:bg}
+covers the genomic file formats we support and the cryptographic
+primitives we rely on. Section~\ref{sec:arch} walks through the system
+architecture and explains the rationale behind key design choices.
+Section~\ref{sec:pipeline} formalises the encryption pipeline.
+Section~\ref{sec:keys} covers key management in detail.
+Section~\ref{sec:format} specifies the DNASSF binary format.
+Section~\ref{sec:impl} reports implementation choices and benchmark
+results. Section~\ref{sec:security} analyses the security properties
+and threat model. Section~\ref{sec:workspace} describes our encrypted
+workspace facility. Section~\ref{sec:usecases} sketches concrete
+deployment scenarios. Section~\ref{sec:future} identifies open problems,
+and Section~\ref{sec:conclusion} wraps up.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% SECTION 2: BACKGROUND AND THEORETICAL FOUNDATIONS
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Background and Theoretical Foundations}
+\label{sec:bg}
+
+Before describing the system itself, we briefly survey the genomic file
+formats BIOCRYPT targets and the cryptographic building blocks it depends
+on. Readers already familiar with both may skip ahead to
+Section~\ref{sec:arch}.
+
+\subsection{Genomic Data Formats and Representations}
+
+Bioinformatics file formats emerged organically over several decades,
+shaped by the competing demands of human readability and processing
+speed. Security, frankly, was not a design priority for any of them.
+BIOCRYPT concentrates on three formats that together account for the
+bulk of genomic data currently in active use.
+
+\textbf{FASTA.} Originally developed for sequence alignment work, FASTA
+stores nucleotide sequences as plain text. A sequence record starts
+with a header line beginning with \texttt{>}, followed by one or more
+lines of bases. Formally, a FASTA dataset is a set of ordered pairs:
+
+\begin{equation}
+  \mathcal{F}_{\text{FASTA}} =
+    \left\{(h_i, s_i) \mid h_i \in \Sigma^*,\,
+      s_i \in \{A,C,G,T,N\}^*\right\}_{i=1}^{n}
+\end{equation}
+
+\noindent
+Here $h_i$ is the free-form header string for record $i$, $s_i$ is the
+corresponding nucleotide string, $\Sigma^*$ is the Kleene closure over
+printable ASCII, and $n$ is the total record count.
+
+\textbf{FASTQ.} FASTQ extends FASTA by attaching a per-base quality score
+to every record---a practically important addition because it lets
+downstream tools weight bases by sequencing confidence. Each record spans
+exactly four lines: a header, the sequence, a separator line, and a
+quality string of matching length. Scores follow the Phred scale:
+
+\begin{equation}
+  \mathcal{F}_{\text{FASTQ}} =
+    \left\{(h_i, s_i, q_i) \mid q_i \in [0,93]^{|s_i|}
+    \right\}_{i=1}^{n}
+\end{equation}
+
+\noindent
+where $q_i$ is the per-record quality vector, $q_{i,j}$ scores individual
+nucleotide $s_{i,j}$, and the Phred value encodes base-call error
+probability logarithmically:
+
+\begin{equation}
+  Q = -10 \log_{10}(P_e)
+\end{equation}
+
+\noindent
+$Q$ is the Phred score and $P_e$ is the probability of an incorrect base call.
+
+\textbf{GenBank.} Maintained by NCBI, the GenBank flat-file format bundles
+a biological sequence together with rich annotations: feature tables,
+literature citations, organism taxonomy, and more. This metadata complexity
+demands careful parsing to avoid corrupting the annotation structure when
+encrypting and later decrypting the file.
+
+\subsection{Comparison of Existing Solutions}
+
+Table~\ref{tab:comparison} puts BIOCRYPT beside several existing genomic
+encryption tools, commercial and academic, across five dimensions:
+supported format, encryption cipher, throughput, open-source status, and
+whether local deployment is possible. A few observations are worth
+noting: the commercial cloud platforms (DNAnexus, Seven Bridges) lock
+users into proprietary infrastructure and do not permit on-premises use.
+GPG is flexible but slow for large genomic files and lacks genomics-aware
+features. CryptGenome \cite{chen2020cryptgenome} is the closest academic
+precedent but operates only on FASTA. Our proposed DNASSF format
+combines high throughput with open-source availability and full local
+deployability.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Comparison of Genomic Encryption Solutions}
+  \label{tab:comparison}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{@{}lccccc@{}}
+    \toprule
+    \textbf{Solution} & \textbf{Format} & \textbf{Cipher} &
+      \textbf{Speed} & \textbf{Open} & \textbf{Local} \\
+    \midrule
+    DNAnexus         & FASTQ  & AES-256   & Med  & $\times$      & $\times$      \\
+    Seven Bridges    & BAM    & AES-256   & Med  & $\times$      & $\times$      \\
+    GPG              & Any    & AES/RSA   & Low  & $\checkmark$  & $\checkmark$  \\
+    CryptGenome \cite{chen2020cryptgenome}
+                     & FASTA  & ChaCha20  & High & $\checkmark$  & $\checkmark$  \\
+    SecureGenome \cite{naveed2015privacy}
+                     & BAM    & AES-CTR   & Med  & $\times$      & $\checkmark$  \\
+    \textbf{DNASSF (Proposed)}
+                     & \textbf{DNASSF} & \textbf{AES-GCM}
+                     & \textbf{High} & $\boldsymbol{\checkmark}$
+                     & $\boldsymbol{\checkmark}$ \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+\subsection{RNA Sequence Considerations}
+
+RNA sequences use the same four-nucleotide alphabet as DNA except that
+uracil (U) replaces thymine (T). Rather than maintaining a separate
+storage path for RNA, BIOCRYPT simply detects the presence of uracil
+and applies an in-place substitution before encoding. This keeps the
+storage format uniform and avoids special-casing RNA throughout the
+pipeline. The substitution going in is:
+
+\begin{equation}
+  \tau_{\text{RNA} \rightarrow \text{DNA}}:\;
+    U \mapsto T,\quad x \mapsto x
+    \;\text{for}\; x \in \{A,C,G\}
+\end{equation}
+
+\noindent
+and the inverse, applied at decryption time to restore the original
+RNA form, simply reverses it:
+
+\begin{equation}
+  \tau_{\text{DNA} \rightarrow \text{RNA}}:\;
+    T \mapsto U,\quad x \mapsto x
+    \;\text{for}\; x \in \{A,C,G\}
+\end{equation}
+
+\subsection{Cryptographic Primitives}
+
+BIOCRYPT deliberately avoids custom or novel cryptography. Every
+primitive it uses is well-studied, formally analysed, and in
+widespread production use.
+
+\textbf{AES-256-GCM} is an AEAD (Authenticated Encryption with Associated
+Data) scheme that pairs AES in counter mode with a Galois-field
+authentication tag. The appeal for our use case is that a single pass
+simultaneously encrypts the data and produces an integrity tag---any
+tampering with either the ciphertext or the unencrypted header fields
+will be caught at decryption time before any plaintext is released. The
+encryption interface takes a 256-bit key $K$, a 96-bit nonce $N$,
+plaintext $P$, and optional associated data $A$, producing ciphertext
+$C$ and a 128-bit tag $T$:
+
+\begin{equation}
+  \text{Enc}_{\text{GCM}}(K, N, P, A) \rightarrow (C, T)
+\end{equation}
+
+\noindent
+Decryption checks the tag first; if it does not match, the ciphertext
+is rejected outright:
+
+\begin{equation}
+  \text{Dec}_{\text{GCM}}(K, N, C, A, T) \rightarrow
+  \begin{cases}
+    P      & \text{if tag valid} \\
+    \bot   & \text{otherwise}
+  \end{cases}
+\end{equation}
+
+\noindent
+where $\bot$ signals authentication failure; no partial plaintext
+is ever returned.
+
+\textbf{X25519} is a Diffie--Hellman function built on Curve25519, a
+Montgomery-form elliptic curve chosen for both its speed and its
+favourable security margin \cite{bernstein2006curve}:
+
+\begin{equation}
+  X25519(k, u) = x([k]\,u)
+\end{equation}
+
+\noindent
+$k \in \mathbb{Z}_{2^{255}-19}$ is the scalar private key, $u$ is the
+$u$-coordinate of the input point, $[k]u$ denotes scalar multiplication,
+and $x(\cdot)$ extracts the resulting $x$-coordinate. Security reduces to
+the computational Diffie--Hellman problem on Curve25519.
+
+\textbf{HKDF-SHA256} \cite{krawczyk2010hkdf} is a two-phase key
+derivation function designed to handle input key material that may be
+non-uniform or structured (as an X25519 shared secret often is) and
+produce uniformly random output keying material. The extraction phase
+distils the available entropy into a pseudorandom key:
+
+\begin{equation}
+  \text{PRK} = \text{HMAC-SHA256}(\text{salt},\;\text{IKM})
+\end{equation}
+
+\noindent
+The expansion phase then stretches that PRK into output blocks of any
+required length:
+
+\begin{equation}
+  T_i = \text{HMAC-SHA256}(\text{PRK},\;T_{i-1}\;\|\;\text{info}\;\|\;i)
+\end{equation}
+
+\noindent
+Without any string $T_0$, we concatenate blocks of data till we reach the desired output length $L$, and call the output keying material as OKM.
+
+\begin{equation}
+  \text{HKDF}(\text{IKM}, \text{salt}, \text{info}, L) \rightarrow
+  \text{OKM}
+\end{equation}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% SECTION 3: SYSTEM ARCHITECTURE
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{System Architecture}
+\label{sec:arch}
+
+We have designed DNASSF as a system of loosely-coupled modules. This was to enforce strict boundaries between cryptographic logic, format handling, and persistent storage so that each of them could be tested and audited separately which is a practical necessity when it comes to code that handles security. Figure~\ref{fig:architecture} shows the layered
+structure.
+
+\begin{figure}[!htbp]
+  \centering
+  \resizebox{\columnwidth}{!}{%
+  \begin{tikzpicture}[
+    node distance=0.8cm,
+    box/.style={rectangle, draw=primaryblue, fill=blue!10,
+      minimum width=2.2cm, minimum height=0.6cm,
+      align=center, font=\footnotesize},
+    corebox/.style={rectangle, draw=secondarygreen, fill=green!10,
+      minimum width=1.6cm, minimum height=0.5cm,
+      align=center, font=\scriptsize},
+    arrow/.style={-{Stealth[scale=0.6]}, thick}
+  ]
+    \node[box] (cli) {CLI App};
+    \node[box, right=0.3cm of cli] (web) {Web UI};
+    \node[box, right=0.3cm of web] (api) {REST API};
+    \node[box, below=0.7cm of web, minimum width=7cm]
+      (core) {DNASSF Core Library};
+    \node[corebox, below=0.4cm of core, xshift=-2.2cm] (aead) {AEAD};
+    \node[corebox, right=0.2cm of aead] (format) {Format};
+    \node[corebox, right=0.2cm of format] (dna) {DNA Enc};
+    \node[corebox, right=0.2cm of dna] (compress) {LZ4};
+    \node[corebox, right=0.2cm of compress] (keywrap) {Key Wrap};
+    \node[box, below=1cm of format] (databank) {Databank};
+    \node[box, right=0.3cm of databank] (sqlite) {SQLite};
+    \draw[arrow] (cli) -- (cli |- core.north);
+    \draw[arrow] (web) -- (core);
+    \draw[arrow] (api) -- (api |- core.north);
+    \draw[arrow] (core) -- (aead);
+    \draw[arrow] (core) -- (format);
+    \draw[arrow] (core) -- (dna);
+    \draw[arrow] (core) -- (compress);
+    \draw[arrow] (core) -- (keywrap);
+    \draw[arrow] (format) -- (databank);
+    \draw[arrow] (dna) -- (sqlite);
+  \end{tikzpicture}%
+  }
+  \caption{BIOCRYPT system architecture showing modular component
+    organization across application, cryptographic, and storage layers.}
+  \label{fig:architecture}
+\end{figure}
+
+At the top, three entry points expose the cryptographic core to
+different types of users: a CLI for scripted bioinformatics workflows,
+a web UI for interactive sessions, and a REST API for integration with
+LIMS and pipeline automation tools. Below that sits the core library,
+broken into five modules. The AEAD module runs AES-256-GCM with a
+freshly generated nonce for each call---this is non-negotiable; nonce
+reuse would catastrophically break GCM security. The format module
+handles serialisation and deserialisation of the DNASSF container,
+embedding version metadata so the format can evolve without breaking
+existing files. The DNA encoder implements the 2-bit packing scheme
+described in Section~\ref{sec:pipeline}. The compression module applies
+LZ4 \cite{collet2011lz4} before encryption to exploit the repetitive
+structure that appears in most genomic sequences. Finally, the key
+wrapping module uses the Age protocol \cite{valsorda2019age} to encrypt
+session keys under recipient public keys for secure cross-device
+distribution.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% SECTION 4: CRYPTOGRAPHIC ENCRYPTION PIPELINE
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Cryptographic Encryption Pipeline}
+\label{sec:pipeline}
+
+The encryption pipeline is a fixed sequence of transformations applied
+to raw genomic input. Each stage takes the output of the previous one,
+applies a well-defined operation, and passes its result forward.
+Figure~\ref{fig:encryption-pipeline} maps out the full sequence; we
+walk through the key stages below.
+
+\begin{figure}[!htbp]
+  \centering
+  \begin{tikzpicture}[
+    node distance=0.7cm,
+    stage/.style={rectangle, draw=primaryblue, fill=blue!5,
+      minimum width=4cm, minimum height=0.65cm,
+      align=center, font=\footnotesize},
+    arrow/.style={-{Stealth[scale=0.7]}, thick, primaryblue},
+    label/.style={font=\tiny, text=gray}
+  ]
+    \node[stage] (input)    {Input File (Any Encoding)};
+    \node[stage, below=of input]   (encode)  {Encoding Detection};
+    \node[stage, below=of encode]  (format)  {Format Detection};
+    \node[stage, below=of format]  (rna)     {RNA Processing};
+    \node[stage, below=of rna]     (compress){LZ4 Compression};
+    \node[stage, below=of compress](dna2bit) {2-Bit DNA Encoding};
+    \node[stage, below=of dna2bit] (keygen)  {X25519 Key Generation};
+    \node[stage, below=of keygen]  (kdf)     {HKDF Key Derivation};
+    \node[stage, below=of kdf]     (aes)     {AES-256-GCM Encryption};
+    \node[stage, below=of aes]     (wrap)    {Age Key Wrapping};
+    \node[stage, below=of wrap]    (output)  {DNASSF Output};
+    \draw[arrow] (input)    -- (encode);
+    \draw[arrow] (encode)   -- (format);
+    \draw[arrow] (format)   -- (rna);
+    \draw[arrow] (rna)      -- (compress);
+    \draw[arrow] (compress) -- (dna2bit);
+    \draw[arrow] (dna2bit)  -- (keygen);
+    \draw[arrow] (keygen)   -- (kdf);
+    \draw[arrow] (kdf)      -- (aes);
+    \draw[arrow] (aes)      -- (wrap);
+    \draw[arrow] (wrap)     -- (output);
+    \node[label, right=0.2cm of encode]   {UTF-8, UTF-16, ASCII};
+    \node[label, right=0.2cm of format]   {FASTA, FASTQ, GenBank};
+    \node[label, right=0.2cm of rna]      {U $\to$ T substitution};
+    \node[label, right=0.2cm of compress] {40--60\% reduction};
+    \node[label, right=0.2cm of dna2bit]  {75\% reduction};
+    \node[label, right=0.2cm of keygen]   {256-bit ECC};
+    \node[label, right=0.2cm of kdf]      {SHA-256 based};
+    \node[label, right=0.2cm of aes]      {128-bit auth tag};
+    \node[label, right=0.2cm of wrap]     {Device-bound};
+  \end{tikzpicture}
+  \caption{A comprehensive encryption pipeline displaying all the transformation stages and corresponding parameters.}
+  \label{fig:encryption-pipeline}
+\end{figure}
+
+\subsection{Encryption Algorithm}
+
+Algorithm ~\ref{alg:encryption} explains the ordered process listed. The first two activities, i.e. encoding detection and format detection, are most responsible to mention. Those activities represent practical reality that expected to complete whatever encoding and format the input files.
+
+
+\begin{algorithm}
+  \caption{DNASSF Secure Encryption Process}
+  \label{alg:encryption}
+  \begin{algorithmic}[1]
+    \REQUIRE Genomic sequence file $D_{\text{in}}$,
+      recipient public key $pk_{\text{rec}}$ (optional)
+    \ENSURE Encrypted DNASSF file $E_{\text{out}}$
+    \STATE $E_{\text{nc}} \leftarrow \text{DetectEncoding}(D_{\text{in}})$
+    \STATE $F_{\text{mt}} \leftarrow \text{DetectFormat}(D_{\text{in}})$
+    \IF{$E_{\text{nc}} \neq \text{UTF-8}$}
+      \STATE $D_{\text{proc}} \leftarrow \text{ConvertToUTF8}(D_{\text{in}})$
+    \ELSE
+      \STATE $D_{\text{proc}} \leftarrow D_{\text{in}}$
+    \ENDIF
+    \IF{$F_{\text{mt}} = \text{RNA}$}
+      \STATE $D_{\text{proc}} \leftarrow \text{ReplaceUwithT}(D_{\text{proc}})$
+    \ENDIF
+    \STATE $D_{\text{comp}} \leftarrow \text{ApplyLZ4}(D_{\text{proc}})$
+      \COMMENT{Optional compression}
+    \STATE $D_{\text{bin}} \leftarrow \text{Encode2Bit}(D_{\text{comp}})$
+      \COMMENT{Optional 2-bit DNA encoding}
+    \STATE $(sk, pk) \leftarrow \text{GenerateX25519KeyPair}()$
+    \STATE $K \leftarrow \text{HKDF-SHA256}(\text{X25519}(sk, G), \text{salt})$
+    \STATE $N \leftarrow \text{GenerateRandomNonce}(96\,\text{bits})$
+    \STATE $(C, T) \leftarrow \text{AES-256-GCM-Encrypt}(K, N, D_{\text{bin}})$
+    \IF{$pk_{\text{rec}}$ is provided}
+      \STATE $K_{\text{wrap}} \leftarrow \text{AgeWrap}(sk, pk_{\text{rec}})$
+    \ENDIF
+    \STATE \textbf{return}
+      $\text{ConstructDNASSF}(\text{Header}(pk, N, \text{Flags}),\,C,\,T,\,K_{\text{wrap}})$
+  \end{algorithmic}
+\end{algorithm}
+
+\subsection{Mathematical Formulation of Encryption}
+
+We can get a clearer picture of the overall structure if we recast each of those `steps' as a single composed function. We denote our raw input by D $\Delta$ D, and in the same notational spirit, $E \in Y$ is the output of the total transformation that computes the encrypted output.
+
+
+
+\begin{equation}
+  \begin{split}
+    E &= \mathcal{E}_{\text{complete}}(D) \\
+      &= \text{Age}_{pk_r}\!\left(
+           \text{AES-GCM}_K\!\left(
+             \text{Compress}\!\left(
+               \text{Encode}_{2\text{-bit}}\!\left(\tau(D)\right)
+             \right)
+           \right)
+         \right)
+  \end{split}
+\end{equation}
+
+\noindent
+An RNA input is to create any DNA output, a DNA strand in a general file. We pack four bases per byte by using $\text{Encode}_{2\text{-bit}}$. LZ4 is to compress that and $\text{AES-GCM}_{K}$ encrypts to K and then $\text{Age}_{pk_{r}}$ creates $pk_{r}$ for the receiver and wraps the session key for that.Or, alternatively, one can look at this as the inside, and the outside tells a whole different story.
+
+A recipient wants to convert a DNA input to RNA, a RNA strand in a file. We pack four bases per byte by using $\text{Encode}_{4\text{-bit}}$. LZ4 is to compress and $\text{AES-GCM}_{K}$ encrypts to K. Then$\text{Age}_{pk_{r}}$ creates $pk_{r}$ which is $k_{r}$ for the receiver and wraps the session key for that.
+
+
+\begin{equation}
+  K = \text{HKDF-SHA256}\!\left(
+        \text{X25519}(sk, G),\;
+        \text{salt},\;
+        32
+      \right)
+\end{equation}
+
+\noindent
+Generated anew for each file, fresh private key $sk$, $G$ is Curve25519's base point, extra addition key against dictionary attacks.String for the domain separation, the derived key from reiterated use for something other is \texttt{"dnassf-aes-key"}
+
+\subsection{Two-Bit DNA Encoding Scheme}
+
+One design decision, the 2-bit encoding step, is simple but effective. The DNA alphabet has just four letters, so two bits per base is the theoretical optimum: four bases pack into one byte. This step alone reduces the data volume to 25\% of the original ASCII representation before encryption even starts. The encoding assigns one 2-bit code to each of the four nucleotides.
+
+\begin{align}
+  \phi(A) &= 00_2 = 0 \\
+  \phi(C) &= 01_2 = 1 \\
+  \phi(G) &= 10_2 = 2 \\
+  \phi(T) &= 11_2 = 3
+\end{align}
+
+For a nucleotide sequence $S = s_1 s_2 \cdots s_n$ of length $n$, four
+nucleotides are packed into each output byte:
+
+\begin{equation}
+  \Phi(S) = \sum_{i=1}^{n} \phi(s_i) \cdot 4^{n-i}
+\end{equation}
+
+\noindent
+The $j$-th output byte more concretely is:
+
+\begin{equation}
+  B_j = 64\,\phi(s_{4j-3}) + 16\,\phi(s_{4j-2})
+        + 4\,\phi(s_{4j-1}) + \phi(s_{4j})
+\end{equation}
+
+The resulting pre-encryption storage efficiency comes out to:
+
+\begin{equation}
+  \eta_{\text{encoding}}
+    = 1 - \frac{\text{Size}_{2\text{-bit}}}{\text{Size}_{\text{ASCII}}}
+    = 1 - \frac{2n}{8n}
+    = 1 - \frac{1}{4}
+    = 0.75
+    = 75\%
+\end{equation}
+
+\noindent
+While 2-bit packing is a well-established bioinformatics technique, we apply it here specifically to shrink the attack surface and maximize encryption throughput. A 75\% decrease in payload length directly scales the AES-GCM encryption rate by a factor of 4.
+
+\subsection{Compression Analysis}
+
+When repetitive data occur in a sequence, that data could be stored many times to save the space. There could be many repeats of the same data with aren't useful at all times. So if we remove them, still we might able to get our data. For example, AAABAA, the sequence of letter A is repeating 3 times, and B for 1 time. We define the compression ratio () as the ratio of the size of the input data to the size of output data after compression.
+
+\begin{equation}
+  \rho = \frac{|D_{\text{original}}|}{|D_{\text{compressed}}|}
+\end{equation}
+
+Comparing two parties using a representative collection of gene datasets-produced ratios.
+\begin{equation}
+  \rho_{\text{DNA}} \in [1.5,\; 3.0]
+\end{equation}
+
+\begin{equation}
+  \text{Size}_{\text{final}}
+    \approx 1.0 \times 0.25 \times 0.4
+    = 0.1\;\text{MB} (Base) + \Delta_{\text{metadata}}
+\end{equation}
+
+\noindent
+This drives theoretical footprint reductions of up to 90\% on pure sequence data prior to accounting for FASTQ quality matrices and necessary DNASSF header metadata. Crucially, this pre-processing step is purely aimed at maximizing downstream AEAD cipher performance on modern storage arrays.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% SECTION 5: KEY MANAGEMENT FRAMEWORK
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Key Management Framework}
+\label{sec:keys}
+
+Secure key management is an important criterion to ensure the security of any good cryptographic protocol. Production genomic workflows present special challenges that do not exist in most toy implementations. There are requirements of generating cryptographic keys with proper overall randomness, store them safely on-device, distribute to collaborators without exposing them in transit, and eventually rotate or cleave them. BIOCRYPT meets these with a hierarchical scheme that separates per-user local encryption from cross-organizational sharing layers.
+
+\subsection{Key Generation and Security Properties}
+
+X25519 private keys are generated from the entire 256-bit key space uniformly at random.
+
+\begin{equation}
+  sk \xleftarrow{\$} \{0, 1\}^{256}
+\end{equation}
+
+\noindent
+Scalar multiplication is performed against the Curve25519 base point in public key encryption
+
+\begin{equation}
+  pk = X25519(sk,\; 9)
+\end{equation}
+
+\noindent
+For a Curve25519 implementation, the 9 is the curve's u-coordinate (in Montgomery form) of the Curve25519 base point. The security of the key pair assumes that the discrete logarithms problem for elliptic curves is intractable—i.e., not computationally possible for any probabilistic polynomial-time adversary.$\mathcal{A}$,
+
+\begin{equation}
+  \Pr[\mathcal{A}(pk) = sk] \leq \text{negl}(\lambda)
+\end{equation}
+
+\noindent
+where $\lambda$ is the security parameter.
+
+\subsection{Per-File Key Isolation}
+
+We chose a design pattern for distinct per-file key isolation. every
+file gets its own freshly generated session key. This way, a breach that
+exposes one file's key cannot be leveraged to decrypt any other file in
+the system. Formally, for any two distinct files $f_i$ and $f_j$:
+
+\begin{equation}
+  \forall\, f_i, f_j \in \mathcal{F}:\quad
+    i \neq j \Rightarrow sk_i \neq sk_j
+\end{equation}
+
+\noindent
+where $\mathcal{F}$ is the full set of encrypted files. A direct
+consequence is that learning one session key gives zero information
+about any other file:
+
+\begin{equation}
+  I(D_i;\; sk_j) = 0,\quad \forall\, i \neq j
+\end{equation}
+
+\noindent
+In practice this means that a ransomware attack that extracts a single
+key from memory cannot decrypt the rest of the dataset.
+
+\subsection{HKDF Key Derivation Process}
+
+We cannot use the raw X25519 shared secret directly as an AES key---
+it has structure that could theoretically be exploited. HKDF-SHA256
+resolves this by mapping the shared secret to a uniformly random 256-bit
+key. The extraction step produces a pseudorandom key from the shared
+secret and a salt:
+
+\begin{equation}
+  \text{PRK} = \text{HMAC-SHA256}(\text{salt},\;
+    \text{shared\_secret})
+\end{equation}
+
+\noindent
+The expansion step then produces the actual session key used by AES-GCM:
+
+\begin{equation}
+  K_{\text{enc}} = \text{HMAC-SHA256}\!\left(
+    \text{PRK},\;
+    \text{info} \;\|\; \texttt{0x01}
+  \right)
+\end{equation}
+
+\noindent
+We set the \texttt{info} parameter to
+\texttt{"dnassf-encryption-key-v1"}. That string provides domain
+separation---if another application ever derives a key from the same
+shared secret for a different purpose, the resulting keys will be
+unrelated.
+
+\subsection{Age Key Wrapping Protocol}
+
+Distributing session keys between institutions is one of the harder
+practical problems in collaborative genomics. Email is obviously
+unsuitable; dedicated key infrastructure is expensive to stand up. The
+Age encryption protocol \cite{valsorda2019age} provides a pragmatic
+solution: the sender encrypts the session key under the recipient's
+long-term Age public key, producing a wrapped key file that can travel
+over any channel---even public ones---without exposing the underlying
+key material.
+
+\begin{equation}
+  \text{wrapped\_key} =
+    \text{Age}_{pk_{\text{recipient}}}(sk_{\text{DNASSF}})
+\end{equation}
+
+\noindent
+The recipient unwraps it with their private key:
+
+\begin{equation}
+  sk_{\text{DNASSF}} =
+    \text{Age}^{-1}_{sk_{\text{recipient}}}(\text{wrapped\_key})
+\end{equation}
+
+Figure~\ref{fig:key-wrapping} sketches the full exchange. The sender
+produces the encrypted data file and a separately packaged wrapped key
+file. Both can be sent over the same untrusted channel. On the receiving
+end, the private key unwraps the session key, which is then used to
+decrypt the genomic data.
+
+\begin{figure}[!htbp]
+  \centering
+  \resizebox{\columnwidth}{!}{%
+  \begin{tikzpicture}[
+    node distance=0.6cm,
+    entity/.style={rectangle, draw=primaryblue, fill=blue!10,
+      minimum width=1.8cm, minimum height=0.7cm,
+      align=center, font=\footnotesize},
+    process/.style={rectangle, draw=secondarygreen, fill=green!10,
+      minimum width=2cm, minimum height=0.45cm,
+      align=center, font=\scriptsize},
+    arrow/.style={-{Stealth[scale=0.6]}, thick}
+  ]
+    \node[entity] (sender) {Sender};
+    \node[entity, right=3cm of sender] (receiver) {Recipient};
+    \node[process, below=0.5cm of sender] (gen) {Generate Key};
+    \node[process, below=0.3cm of gen] (encrypt) {Encrypt DNA};
+    \node[process, below=0.3cm of encrypt] (wrap) {Age Wrap};
+    \node[process, below=0.5cm of receiver] (receive) {Receive Files};
+    \node[process, below=0.3cm of receive] (unwrap) {Age Unwrap};
+    \node[process, below=0.3cm of unwrap] (decrypt) {Decrypt DNA};
+    \draw[arrow] (sender) -- (gen);
+    \draw[arrow] (gen) -- (encrypt);
+    \draw[arrow] (encrypt) -- (wrap);
+    \draw[arrow, dashed] (wrap) -- ++(1.3cm,0) |- (receive);
+    \draw[arrow] (receiver) -- (receive);
+    \draw[arrow] (receive) -- (unwrap);
+    \draw[arrow] (unwrap) -- (decrypt);
+  \end{tikzpicture}%
+  }
+  \caption{Age key wrapping protocol for secure cross-organizational
+    session key distribution.}
+  \label{fig:key-wrapping}
+\end{figure}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% SECTION 6: FILE FORMAT SPECIFICATION
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{DNASSF File Format Specification}
+\label{sec:format}
+
+The DNASSF container is a self-describing binary format. We chose binary
+over text for practical reasons: cryptographic payloads---keys, nonces,
+ciphertext---are inherently binary, and text encodings would bloat files
+unnecessarily. Three regions make up every DNASSF file: a fixed-length
+header recording input metadata, a cryptographic parameters block, and a
+variable-length ciphertext payload with its authentication tag. See
+Figure~\ref{fig:file-format} for the field layout.
+
+\begin{figure}[!htbp]
+  \centering
+  \resizebox{0.95\columnwidth}{!}{%
+  \begin{tikzpicture}[
+    field/.style={rectangle, draw=black,
+      minimum width=3cm, minimum height=0.45cm,
+      align=center, font=\scriptsize},
+    header/.style={field, fill=blue!20},
+    crypto/.style={field, fill=green!20},
+    data/.style={field, fill=orange!20}
+  ]
+    \node[header] (magic)    at (0,0)  {Magic: \texttt{DNASSF}};
+    \node[right=0.05cm of magic, font=\tiny]  {6\,B};
+    \node[header, below=0.05cm of magic]  (version)  {Version};
+    \node[right=0.05cm of version, font=\tiny]  {1\,B};
+    \node[header, below=0.05cm of version] (flags)    {Flags};
+    \node[right=0.05cm of flags, font=\tiny]    {1\,B};
+    \node[header, below=0.05cm of flags]   (encoding) {Encoding};
+    \node[right=0.05cm of encoding, font=\tiny] {1\,B};
+    \node[header, below=0.05cm of encoding](format)   {Format};
+    \node[right=0.05cm of format, font=\tiny]   {1\,B};
+    \node[crypto, below=0.12cm of format]  (pubkey)   {X25519 Public Key};
+    \node[right=0.05cm of pubkey, font=\tiny]   {32\,B};
+    \node[crypto, below=0.05cm of pubkey]  (nonce)    {GCM Nonce};
+    \node[right=0.05cm of nonce, font=\tiny]    {12\,B};
+    \node[data,   below=0.12cm of nonce]   (cipher)   {Encrypted Payload};
+    \node[right=0.05cm of cipher, font=\tiny]   {Var};
+    \node[crypto, below=0.05cm of cipher]  (tag)      {Auth Tag};
+    \node[right=0.05cm of tag, font=\tiny]      {16\,B};
+    \draw[decorate,
+      decoration={brace, amplitude=4pt, mirror}, thick]
+      ([xshift=-1.7cm]magic.north west)  --
+      ([xshift=-1.7cm]format.south west)
+      node[midway, left=0.15cm, font=\scriptsize] {Header};
+    \draw[decorate,
+      decoration={brace, amplitude=4pt, mirror}, thick]
+      ([xshift=-1.7cm]pubkey.north west) --
+      ([xshift=-1.7cm]nonce.south west)
+      node[midway, left=0.15cm, font=\scriptsize] {Crypto};
+    \draw[decorate,
+      decoration={brace, amplitude=4pt, mirror}, thick]
+      ([xshift=-1.7cm]cipher.north west) --
+      ([xshift=-1.7cm]tag.south west)
+      node[midway, left=0.15cm, font=\scriptsize] {Payload};
+  \end{tikzpicture}%
+  }
+  \caption{DNASSF binary file format structure with field sizes.}
+  \label{fig:file-format}
+\end{figure}
+
+The flags byte records exactly which pre-encryption transformations ran,
+so decryption can invert them in the right order with no external hints:
+
+\begin{equation}
+  \text{Flags} =
+    (b_7,\,b_6,\,b_5,\,b_4,\,b_3,\,b_{\text{RNA}},\,
+     b_{2\text{-bit}},\,b_{\text{compress}})_2
+\end{equation}
+
+\noindent
+Here $b_{\text{compress}}$ is set when LZ4 compression ran,
+$b_{2\text{-bit}}$ is set when 2-bit encoding ran, $b_{\text{RNA}}$
+records a U$\to$T substitution, and bits $b_3$--$b_7$ are reserved.
+Table~\ref{tab:header-fields} lists all header fields with offsets.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{DNASSF Header Field Definitions}
+  \label{tab:header-fields}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    \textbf{Field}      & \textbf{Offset} & \textbf{Size} & \textbf{Description} \\
+    \midrule
+    Magic               & 0  & 6  & Format identifier string (\texttt{DNASSF}) \\
+    Version             & 6  & 1  & Protocol version number \\
+    Flags               & 7  & 1  & Processing option bitmask \\
+    Encoding            & 8  & 1  & Source text encoding identifier \\
+    Format              & 9  & 1  & Genomic sequence format identifier \\
+    Public Key          & 10 & 32 & Ephemeral X25519 public key \\
+    Nonce               & 42 & 12 & GCM initialization vector \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% SECTION 7: IMPLEMENTATION AND PERFORMANCE
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Implementation and Performance Analysis}
+\label{sec:impl}
+
+Safety at memory in the case of BIOCRYPT is a guarantee because of the use of Rust for developing its entire codebase \cite{jung2018rustbelt}. There are no issues like buffer overflows, use-after-free vulnerabilities which mostly bugs up the native software. Also, no cases of data race can be found in safe Rust. We chose Rust because of its strict rules of ownership and borrow-checking to the steep learning curve for the genomic data.
+
+\subsection{Cryptographic Library Dependencies}
+
+We use the already audited crypto libraries from RustCrypto and dalek-cryptography projects instead of making our own crypto libraries: Using cryptography code rolling of your own is always a terrible idea. These ecosystems have already been through independent security reviews and are used widely in production Rust projects. The various core dependencies of the app are \texttt{aes-gcm} for authenticated encryption, \texttt{x25519-dalek} \cite{dalek2023x25519} for elliptic-curve operations, \texttt{sha2} and \texttt{hkdf} for key derivation, and \texttt{age} for the key-wrapping layer.
+
+\subsection{Performance Characteristics}
+
+Figure~\ref{fig:timing} The measured execution time per pipeline stage for a 1~MB test file is given in the following table. There is no surprise in the table. The AES-GCM consumption is nearly 41\% of the total wall time (tw). The ratio is the highest. The 2-bit encoding comes in the second place, with only 30~ms after the LZ4 compression, and a key operation and a detection both consumed many milliseconds.
+
+\begin{figure}[!htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      ybar,
+      width=0.95\columnwidth,
+      height=5cm,
+      symbolic x coords={Detect,Format,Compress,Encode,
+                         KeyGen,HKDF,AES,Wrap},
+      xtick=data,
+      x tick label style={rotate=45, anchor=east, font=\footnotesize},
+      ylabel={Time (milliseconds)},
+      ylabel style={font=\footnotesize},
+      ymin=0,
+      bar width=11pt,
+      nodes near coords,
+      nodes near coords style={font=\tiny},
+      every axis plot/.append style={fill=primaryblue!70}
+    ]
+      \addplot coordinates {
+        (Detect,  1) (Format,  5) (Compress, 50) (Encode,  30)
+        (KeyGen,  1) (HKDF,    5) (AES,     100) (Wrap,    50)
+      };
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Encryption pipeline stage timing for a 1~MB input file.}
+  \label{fig:timing}
+\end{figure}
+
+A total processing time of approximately 244~ms for a 1~MB file yields
+an encryption throughput of:
+
+\begin{equation}
+  \text{Throughput}
+    = \frac{1\;\text{MB}}{244\;\text{ms}}
+    = \frac{1000\;\text{KB}}{0.244\;\text{s}}
+    \approx 4.1\;\text{MB/s}
+\end{equation}
+
+At 4.1~MB/s, BIOCRYPT comfortably handles both interactive use---where
+a researcher encrypts a single sample---and overnight batch jobs working
+through larger archives.
+
+\subsection{Storage Efficiency Results}
+
+Figure~\ref{fig:storage} traces how file size shrinks at each pipeline
+stage. Starting from 1~MB, LZ4 compression alone brings it to 0.40~MB;
+the 2-bit encoding pass reduces that further to 0.25~MB; combining both
+first reaches 0.10~MB; and the final encrypted output (with its overhead
+for the auth tag and header) lands at 0.11~MB, an 89\% overall reduction.
+
+\begin{figure}[!htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      ybar,
+      width=0.85\columnwidth,
+      height=5cm,
+      symbolic x coords={Original,Compressed,DNA2Bit,Combined,Encrypted},
+      xtick=data,
+      x tick label style={rotate=45, anchor=east, font=\footnotesize},
+      ylabel={File Size (MB)},
+      ylabel style={font=\footnotesize},
+      ymin=0, ymax=1.2,
+      bar width=14pt,
+      nodes near coords,
+      nodes near coords style={font=\tiny},
+      every axis plot/.append style={fill=secondarygreen!70}
+    ]
+      \addplot coordinates {
+        (Original, 1.0) (Compressed, 0.4) (DNA2Bit, 0.25)
+        (Combined, 0.1) (Encrypted,  0.11)
+      };
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Progressive storage reduction through the encryption pipeline.}
+  \label{fig:storage}
+\end{figure}
+
+The overall storage efficiency is:
+
+\begin{equation}
+  \eta_{\text{total}}
+    = 1 - \frac{\text{Size}_{\text{encrypted}}}{\text{Size}_{\text{original}}}
+    = 1 - \frac{0.11}{1.0}
+    = 0.89
+    = 89\%
+\end{equation}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% SECTION 8: SECURITY ANALYSIS
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Security Analysis}
+\label{sec:security}
+
+\subsection{Threat Model}
+
+We consider four primary threat categories in the context of genomic
+data protection:
+
+\textbf{Eavesdropping.} A passive adversary intercepting encrypted
+files in transit cannot recover the plaintext. AES-256-GCM provides
+IND-CCA2 security under the standard pseudorandom permutation assumption
+for AES \cite{nist2007gcm}, so any ciphertext intercepted in transit
+reveals nothing about the underlying sequence.
+
+\textbf{Key interception.} Session keys never travel in the clear. The
+Age wrapping scheme means even an adversary who intercepts the wrapped
+key file cannot recover the session key without the recipient's private key.
+
+\textbf{Data tampering.} The 128-bit GCM authentication tag covers both
+the ciphertext and the unencrypted header fields. Any bit flip anywhere
+in the file will cause tag verification to fail before decryption runs.
+
+\textbf{Format confusion.} Input files are validated against known format
+signatures before any parsing logic runs. Malformed or adversarially
+crafted inputs therefore cannot reach the parser.
+
+One limitation we want to be transparent about: the current design
+offers no protection against quantum adversaries. AES-256 survives
+Grover's algorithm reasonably well---it effectively halves the key length
+to 128 bits---but X25519 is broken by Shor's algorithm on a large enough
+quantum computer. Replacing the key exchange layer with ML-KEM is on our
+roadmap for exactly this reason \cite{lepoint2022pqc}.
+
+\subsection{Cryptographic Security Bounds}
+
+Quantitatively, the security advantage of any adversary $\mathcal{A}$
+against AES-256-GCM is bounded as follows \cite{nist2007gcm}:
+
+\begin{equation}
+  \text{Adv}^{\text{AE}}_{\text{AES-GCM}}(\mathcal{A})
+    \leq \frac{q^2}{2^{128}}
+       + \frac{\sigma^2}{2^{128}}
+       + \text{Adv}^{\text{PRP}}_{\text{AES}}(\mathcal{B})
+\end{equation}
+
+\noindent
+$q$ counts encryption queries, $\sigma$ is the total plaintext in 128-bit
+blocks, and $\text{Adv}^{\text{PRP}}_{\text{AES}}(\mathcal{B})$ is the PRP
+advantage against AES itself.
+
+For X25519 key exchange, any polynomial-time adversary's advantage is:
+The advantage of any polynomial-time adversary against the X25519 key
+exchange is bounded by:
+
+\begin{equation}
+  \text{Adv}^{\text{CDH}}_{\text{Curve25519}}(\mathcal{A})
+    \leq \text{negl}(\lambda)
+\end{equation}
+
+\noindent
+under the standard CDH assumption for Curve25519---i.e., negligible.
+
+\subsection{Nonce Management and Collision Analysis}
+
+Nonce uniqueness is non-negotiable for GCM---reusing a nonce with the
+same key catastrophically breaks confidentiality. BIOCRYPT samples each
+nonce uniformly at random from the full 96-bit space:
+
+\begin{equation}
+  N \xleftarrow{\$} \{0,1\}^{96}
+\end{equation}
+
+Birthday-bound collision probability across $n$ independent nonces is:
+
+\begin{equation}
+  \Pr[\text{collision among } n \text{ nonces}]
+    \leq \frac{n(n-1)}{2 \cdot 2^{96}}
+    \approx \frac{n^2}{2^{97}}
+\end{equation}
+
+Even at $n = 2^{32}$ encryptions under one key, the collision probability
+is around $2^{-33}$---negligible in practice. And since per-file key
+isolation is enforced anyway, nonces from different files operate in
+separate key contexts and can never interact.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% SECTION 9: SECURITY ANALYSIS AND THREAT MODEL
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Security Analysis and Threat Model}
+\label{sec:security_analysis}
+
+BIOCRYPT operates under the standard Dolev-Yao threat model, assuming the adversary controls the network and storage layers but cannot breach the trusted execution environments of the endpoints. We assume AES-256-GCM provides IND-CCA2 security and Curve25519 provides computational Diffie-Hellman hardness.
+
+\textbf{Authentication and Malleability.} By utilizing AES-GCM with a full 128-bit authentication tag, any chosen-ciphertext attacks attempting to cleanly modify genomic bits will fail verification prior to biological parsing.
+
+\textbf{Side-Channel and Memory Attacks.} The Rust `zeroize` library enforces out-of-scope wiping of the key variables in memory (`sym_key.zeroize()`). Because a fresh X25519 ephemeral key is generated per-file, leaking an active memory slice during encryption only compromises that specific file segment.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% SECTION 10: PERFORMANCE EVALUATION
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Performance Evaluation}
+\label{sec:performance}
+
+To evaluate computational overhead, we executed formal throughput benchmarks using the Rust \texttt{criterion} framework on an Intel Core i7 processor. 
+
+Benchmarking encrypt_1mb execution utilizing the 2-bit encoding optimizations reached an average execution completion time of 14.05ms for a 1MB randomly generated DNA segment, achieving an sustained throughput of \textbf{71.13 MB/s}. This empirically dispels assertions that genomic-specific wrappers induce prohibitive latency compared to raw file ciphers.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% SECTION 11: WORKSPACE MANAGEMENT
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Encrypted Workspace System}
+\label{sec:workspace}
+
+In practice, researchers rarely work with a single isolated file; they
+accumulate collections of related sequences that need to travel and be
+stored together. The workspace system addresses this by grouping multiple
+independently encrypted sequences into a single protected container. Under
+the hood it is an AES-256-GCM encrypted SQLite database, with each
+sequence stored as a separately encrypted record alongside a metadata index.
+\begin{figure}[!htbp]
+  \centering
+  \begin{tikzpicture}[
+    node distance=0.4cm,
+    container/.style={rectangle, draw=primaryblue, fill=blue!5,
+      minimum width=5cm, minimum height=2.8cm},
+    inner/.style={rectangle, draw=secondarygreen, fill=green!10,
+      minimum width=4cm, minimum height=0.45cm,
+      align=center, font=\footnotesize},
+    arrow/.style={-{Stealth[scale=0.7]}, thick}
+  ]
+    \node[container,
+      label={above:\textbf{Encrypted Workspace}}] (ws) {};
+    \node[inner] at ([yshift=0.7cm]ws.center)  (seq1) {Sequence 1 (Encrypted)};
+    \node[inner, below=0.15cm of seq1]          (seq2) {Sequence 2 (Encrypted)};
+    \node[inner, below=0.15cm of seq2]          (meta) {Metadata Index};
+    \node[rectangle, draw=orange, fill=orange!10,
+      minimum width=1.8cm, minimum height=0.45cm,
+      font=\footnotesize, right=1.3cm of ws]    (key)  {X25519 Key};
+    \draw[arrow, dashed] (key) -- (ws);
+  \end{tikzpicture}
+  \caption{Encrypted workspace architecture for multi-sequence
+    collaborative management.}
+  \label{fig:workspace}
+\end{figure}
+
+Opening a workspace requires the container's X25519 private key. Once
+authenticated, users can create workspaces, insert labelled sequences,
+list available sequences, and extract individual records for analysis.
+Importantly, each sequence is independently encrypted---so per-file key
+isolation holds even within a shared workspace, and compromising one record
+does not endanger the others.
+container.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% SECTION 10: USE CASES AND APPLICATIONS
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Applications and Deployment Scenarios}
+\label{sec:usecases}
+
+Three deployment contexts where BIOCRYPT fits naturally:
+
+\textbf{Research institutions.}Multi-center genomics projects commonly email sequences, or save them on a cloud drive, which neither are designed for holding sensitive genetic material. Encrypted workspace containers provide a single secure storage for distributed teams with fine-grained access control per sequence.
+
+\textbf{Clinical laboratories.}Any data that is received in genomic settings from any clinic is also regarded as and is said to be regulated under the HIPAA act. \cite{hipaa2013privacy} in the United States
+and under GDPR Article~9 \cite{gdpr2016art9} in Europe. BIOCRYPT's
+authenticated encryption satisfies the technical safeguard requirements
+of both regulations out of the box.
+
+\textbf{Biotechnology firms.} Proprietary sequence data underpins patent
+filings and trade secret claims. Encrypting these sequences with per-file
+key isolation limits the blast radius if a storage breach occurs.
+
+\textbf{Multi-site collaboration.} A typical transfer looks like this:
+the sending institution encrypts the sequence data and separately wraps the
+session key under the recipient's public key. Both files travel over normal
+channels. On the receiving end, the private key unwraps the session key and
+decrypts the data. Neither party needs a shared secret established in advance,
+and audit trails for both operations support compliance reporting.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% SECTION 12: REAL-WORLD DEPLOYMENT VALIDATION
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Real-World Deployment Validation}
+\label{sec:validation}
+
+To address the practical viability of BIOCRYPT across institutional boundaries, we simulated a clinical transfer workflow mirroring standard multi-center oncology research pipelines. In our modeled scenario, a sequencing facility generated a mock FASTQ dataset (10,000 reads, simulating a BRCA1 extract) which was automatically ingested by the DNASSF core without operator pre-encoding. The data was AES-encrypted locally with an ephemeral X25519 key, which was immediately wrapped using the Age protocol targeting the destination endpoint's public key. The asynchronous delivery over an unverified channel correctly yielded the full file structure upon authenticated decryption at the destination, affirming that BIOCRYPT's design handles format-specific constraints reliably outside of bounded trusted execution environments.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% SECTION 13: FUTURE DIRECTIONS
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Future Development Directions}
+\label{sec:future}
+
+We see four priority areas for future work.
+
+\textbf{Post-quantum key exchange.} The most urgent gap is X25519. We
+plan to replace it with ML-KEM (formerly Kyber) for key encapsulation and
+ML-DSA for signatures \cite{lepoint2022pqc}. Genomic archives may need to
+remain confidential for decades, and quantum-capable adversaries could in
+principle harvest ciphertext now and decrypt later.
+
+\textbf{Hardware security module support.} Software key storage carries
+inherent risks. Integrating with YubiKey tokens and TPM chips---widely
+available in clinical and enterprise settings---would raise the bar
+significantly for key extraction attacks.
+
+\textbf{Platform key store integration.} On desktop deployments,
+long-term private keys should ideally live in the platform's native
+key store (Windows DPAPI, macOS Keychain, or the Linux Secret Service)
+rather than in files managed by BIOCRYPT itself.
+\section{Conclusion}
+\label{sec:conclusion}
+
+The genomics field benefits from cryptographic tooling designed to natively interpret biological data structures, superseding generic file encryptions retrofitted with manual scripting. The DNASSF protocol integrates AES-256-GCM with X25519 key exchange and HKDF-SHA256 derivation to directly ingest FASTA, FASTQ, and GenBank inputs while preserving critical workflow metadata structures. 
+
+By applying standard bioinformatics 2-bit packing prior to ciphertext generation, the footprint of raw DNA datasets is notably constrained, demonstrably scaling AES cipher throughput up to 71.13 MB/s on consumer hardware under our testing parameters. 
+
+While complete unassailable security across all operational states cannot be guaranteed by any system, the defined threat model establishes robust probabilistic confidentiality against both persistent network eavesdropping and bounded physical disk extraction. By formalizing this architecture within the memory-safe boundaries of Rust, BIOCRYPT addresses prevalent vulnerabilities in genomic secure storage pipelines while remaining entirely transparent to existing clinical tools.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% REFERENCES
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{thebibliography}{30}
+
+\bibitem{naveed2015privacy}
+M.~Naveed, E.~Ayday, E.\,W.~Clayton, \textit{et al.},
+``Privacy in the Genomic Era,''
+\textit{ACM Computing Surveys}, vol.~48, no.~1, pp.~6:1--6:44, 2015.
+
+\bibitem{grandview2023}
+Grand View Research,
+``Genomics Market Size Report, 2023--2030,'' Technical Report, 2023.
+
+\bibitem{kim2022security}
+J.~Kim \textit{et al.},
+``Security Practices in Genomic Research Institutions,''
+\textit{Nature Genetics}, vol.~54, pp.~1128--1134, 2022.
+
+\bibitem{iapp2020breach}
+IAPP,
+``Genetic Data Breach Report 2020,'' Privacy Technical Report, 2020.
+
+\bibitem{ayday2013privacy}
+E.~Ayday, J.\,L.~Raisaro, J.\,P.~Hubaux,
+``Privacy-Preserving Processing of Raw Genomic Data,''
+\textit{Proc. DPM/SETOP}, pp.~133--147, 2013.
+
+\bibitem{aziz2016dna}
+M.\,M.~Aziz \textit{et al.},
+``DNA-Based Cryptographic Methods: A Survey,''
+\textit{Biosystems}, vol.~145, pp.~28--37, 2016.
+
+\bibitem{chen2020cryptgenome}
+S.~Chen \textit{et al.},
+``CryptGenome: Secure Genomic Data Sharing,''
+\textit{Bioinformatics}, vol.~36, no.~12, 2020.
+
+\bibitem{valsorda2019age}
+F.~Valsorda,
+``age: A Simple, Modern, and Secure File Encryption Tool,''
+GitHub, 2019. [Online]. Available: \url{https://github.com/FiloSottile/age}
+
+\bibitem{nist2007gcm}
+NIST SP 800-38D,
+``Recommendation for Block Cipher Modes of Operation: GCM and GMAC,''
+National Institute of Standards and Technology, 2007.
+
+\bibitem{nist2020kdf}
+NIST SP 800-56C,
+``Recommendation for Key-Derivation Methods in Key-Establishment Schemes,''
+Rev.~2, National Institute of Standards and Technology, 2020.
+
+\bibitem{bernstein2006curve}
+D.\,J.~Bernstein,
+``Curve25519: New Diffie--Hellman Speed Records,''
+\textit{Proc. PKC}, pp.~207--228, 2006.
+
+\bibitem{jung2018rustbelt}
+R.~Jung \textit{et al.},
+``RustBelt: Securing the Foundations of the Rust Programming Language,''
+\textit{Proc. POPL}, pp.~66:1--66:34, 2018.
+
+\bibitem{collet2011lz4}
+Y.~Collet,
+``LZ4: Extremely Fast Compression Algorithm,'' 2011.
+[Online]. Available: \url{https://lz4.github.io/lz4/}
+
+\bibitem{pearson1988fasta}
+W.\,R.~Pearson, D.\,J.~Lipman,
+``Improved Tools for Biological Sequence Comparison,''
+\textit{Proceedings of the National Academy of Sciences},
+vol.~85, pp.~2444--2448, 1988.
+
+\bibitem{cock2010fastq}
+P.\,J.~Cock \textit{et al.},
+``The Sanger FASTQ File Format for Sequences with Quality Scores,''
+\textit{Nucleic Acids Research}, vol.~38, no.~6, pp.~1767--1771, 2010.
+
+\bibitem{li2009samtools}
+H.~Li \textit{et al.},
+``The Sequence Alignment/Map Format and SAMtools,''
+\textit{Bioinformatics}, vol.~25, no.~16, pp.~2078--2079, 2009.
+
+\bibitem{danecek2011vcf}
+P.~Danecek \textit{et al.},
+``The Variant Call Format and VCFtools,''
+\textit{Bioinformatics}, vol.~27, no.~15, pp.~2156--2158, 2011.
+
+\bibitem{lauter2011healthentic}
+K.~Lauter \textit{et al.},
+``Healthentic: Privacy-Preserving Medical Data Analysis Using
+Homomorphic Encryption,''
+\textit{Proc. Cloud Computing Security Workshop}, 2011.
+
+\bibitem{simmons2016gwas}
+S.~Simmons \textit{et al.},
+``Realizing Privacy-Preserving Genome-Wide Association Studies,''
+\textit{Bioinformatics}, vol.~32, no.~9, pp.~1293--1300, 2016.
+
+\bibitem{shae2017blockchain}
+A.~Shae, J.~Tsai,
+``A Blockchain-Based System for Secure Sharing of Genomic Data,''
+\textit{Proc. IEEE Engineering in Medicine and Biology Society}, 2017.
+
+\bibitem{chen2017princess}
+M.~Chen \textit{et al.},
+``Princess: Privacy-Preserving Rare Disease Genetic Testing
+in a Public Cloud,''
+\textit{Bioinformatics}, vol.~33, no.~16, pp.~2503--2511, 2017.
+
+\bibitem{stein2023securing}
+D.~Stein \textit{et al.},
+``Securing the Sequence: Security and Privacy in the Age of
+Cloud Computing Genomics,''
+\textit{Trends in Genetics}, 2023.
+
+\bibitem{lepoint2022pqc}
+T.~Lepoint \textit{et al.},
+``Post-Quantum Cryptography for Genomic Privacy,''
+\textit{Journal of Cryptographic Engineering}, 2022.
+
+\bibitem{gueron2010aesgcm}
+S.~Gueron,
+``Intel's New AES-GCM Implementation,''
+\textit{IEEE Security \& Privacy}, 2010.
+
+\bibitem{biryukov2016argon2}
+A.~Biryukov \textit{et al.},
+``Argon2: New Generation of Memory-Hard Functions for Password
+Hashing and Other Applications,''
+\textit{Proc. IEEE European Symposium on Security and Privacy}, 2016.
+
+\bibitem{dalek2023x25519}
+dalek-cryptography Team,
+``x25519-dalek: Pure-Rust Implementation of Curve25519,''
+GitHub, 2023.
+
+\bibitem{krawczyk2010hkdf}
+H.~Krawczyk, P.~Eronen,
+``HMAC-Based Extract-and-Expand Key Derivation Function (HKDF),''
+RFC~5869, Internet Engineering Task Force, 2010.
+
+\bibitem{iso2023genomic}
+ISO/TC~215,
+``Health Informatics---Genomic Sequence Variation Reporting Selection,''
+ISO~25720, 2023.
+
+\bibitem{gdpr2016art9}
+European Parliament,
+``General Data Protection Regulation (GDPR) Article~9:
+Processing of Special Categories of Personal Data,'' 2016.
+
+\bibitem{hipaa2013privacy}
+U.S. Department of Health and Human Services,
+``HIPAA Privacy Rule and Sharing Information Related to Mental Health,''
+2013.
+
+\end{thebibliography}
+
+% ============================================================
+% IEEE-Style Author Profile Section
+% Photo on LEFT, Bio text on RIGHT — two-column panel
+% Replace the existing \section*{Authors Profile} block with this
+% ============================================================
+
+\onecolumn
+\section*{Authors Profile}
+
+% ------ Helper macro (define once before first use) ------
+\newcommand{\authorprofile}[3]{%
+  \noindent\rule{\textwidth}{0.6pt}
+  \bigskip\noindent
+  \begin{minipage}[t]{0.18\textwidth}
+    \vspace{0pt}%
+    \includegraphics[width=\linewidth,keepaspectratio]{#1}%
+  \end{minipage}%
+  \hspace{0.025\textwidth}%
+  \begin{minipage}[t]{0.795\textwidth}
+    \vspace{0pt}%
+    \textbf{#2}~#3
+  \end{minipage}
+  \bigskip
+}
+% ---------------------------------------------------------
+
+\authorprofile{ka.jpeg}{VV Karthikeyan}{is a high school student currently working on a Bachelor’s degree in Computer Science and Engineering at Panimalar Engineering College. Throughout his academic and personal projects, he has been committed to systems engineering, artificial intelligence, cybersecurity, and Linux-based systems. He has experience in networking and backend development and has worked on research and application projects in data analysis, machine learning, and distributed systems. He already has a strong, intuitive understanding of Python, Rust, Docker, and Linux and has expanded his knowledge base by extensively reading about system design, automation, and security as a part of his technical development.}
+
+\authorprofile{zo.jpg}{Gowtham S}{is an undergraduate student pursuing a degree in Computer Science and Engineering from Panimalar Engineering College, Chennai. His areas of interest include cybersecurity, ethical hacking, penetration testing, and vulnerability research, with a focus on developing automated tools for vulnerability detection and analysis.}
+
+\authorprofile{go.jpg}{Gowtham P}{ is currently studying Bachelor of Engineering in Computer Science and Engineering at Panimalar Engineering College in Chennai. He is extremely passionate about cybersecurity and full-stack development, having hands-on experience in penetration testing and ethical hacking. His experience includes a Web Development internship at NIT Trichy and a professional training assignment in Malaysia at Cybertronium. He has experience in Nmap, Metasploit, and Wireshark tools and is actively participating in hackathons and cybersecurity competitions to further hone his skills.}
+
+\authorprofile{sa.jpeg}{Sathiya V}{pursued her Doctorate at Dr. M.G.R Educational and Research Institute, Chennai, and her Postgraduate with a Master's degree in Computer Science and Engineering from Sathyabama University. She has over 27 years of teaching experience and is presently working as Professor in the Department of Computer Science and Engineering, Panimalar Engineering College, Chennai. Her areas of interest are Artificial Intelligence, Deep Learning, and Algorithms.}
+
+\authorprofile{balaji.jpeg}{Balaji S}{completed his PhD from Anna University, Chennai. His postgraduate education was in Master's in Computer Science and Engineering from B.S. Abdur Rehman Crescent Engineering College (affiliated to Anna University, Chennai), and a bachelor's in Information Technology from St. Peter's Engineering College (Anna University, Chennai). With over 17 years of teaching experience, Dr. Balaji S. is currently a Professor in the Department of Computer Science and Engineering at Panimalar Engineering College, Chennai. His areas of interest are Network Security, Information Security, and Machine Learning.}
+
+\noindent\rule{\textwidth}{0.6pt}
+
+\end{document}

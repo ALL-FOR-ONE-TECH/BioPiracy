@@ -60,6 +60,9 @@ lz4 = "1"
 age = "0.10"
 ssh-key = { version = "0.6", features = ["std", "encryption"] }
 
+# Benchmarking
+criterion = "0.5"
+
 # Phase 3: SSH-based file sharing
 ssh2 = "0.9"
 notify = "6.1"

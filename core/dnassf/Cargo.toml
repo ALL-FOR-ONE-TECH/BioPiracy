@@ -44,5 +44,10 @@ hex = { workspace = true }
 rand = { workspace = true }
 x25519-dalek = { workspace = true }
 blake3 = { workspace = true }
+criterion = { workspace = true }
+
+[[bench]]
+name = "dnassf_bench"
+harness = false
 
 
